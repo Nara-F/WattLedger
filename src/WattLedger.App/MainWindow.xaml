@@ -201,6 +201,7 @@
         </Border>
 
         <WrapPanel Grid.Row="5" Margin="0,14,0,0">
+            <Button Content="{local:Translate Text=&quot;Quick preview&quot;}" Click="Preview_Click" />
             <Button Content="{local:Translate Text=Application}" Click="OpenMenu_Click">
                 <Button.ContextMenu>
                     <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">

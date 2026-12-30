@@ -20,6 +20,21 @@ public partial class App : Application
     private MainWindow? _window;
     private TaskbarIcon? _tray;
     private MenuItem? _trayStatus;
+    private PreviewWindow? _preview;
+
+    internal void ShowPreview()
+    {
+        if (_exiting) return;
+        if (_preview is null)
+        {
+            _preview = new PreviewWindow();
+            _preview.Closed += (_, _) => _preview = null;
+        }
+        _preview.Refresh(QuickPreview.From(_service?.Latest, _startupFailureMessage is not null, _samplingError));
+        _preview.Show();
+        _preview.Activate();
+    }
+
     private bool _samplingError;
     private Task<bool>? _startupTask;
     private bool _exiting;
@@ -156,6 +171,9 @@ public partial class App : Application
         exitItem.Click += (_, _) => ExitApplication();
         menu.Items.Add(_trayStatus);
         menu.Items.Add(new Separator());
+        var preview = new MenuItem { Header = Get("Quick preview") };
+        preview.Click += (_, _) => ShowPreview();
+        menu.Items.Add(preview);
         menu.Items.Add(openItem);
         menu.Items.Add(hideItem);
         menu.Items.Add(new Separator());
@@ -175,6 +193,7 @@ public partial class App : Application
     private void UpdateTrayTooltip(LedgerStatus? status)
     {
         if (_exiting || _tray is null) return;
+        _preview?.Refresh(QuickPreview.From(status, _startupFailureMessage is not null, _samplingError));
         var text = TrayStatus.Describe(status, _startupFailureMessage is not null, _samplingError);
         if (_tray.ToolTipText != text) _tray.ToolTipText = text;
         if (_trayStatus is not null) _trayStatus.Header = text;
