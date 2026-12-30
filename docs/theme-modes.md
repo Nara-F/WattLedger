@@ -1,6 +1,6 @@
 # Desktop appearance
 
-Both desktop apps offer **System**, **Light**, and **Dark** in the footer's Theme selector. The default is System. A choice takes effect immediately, including chart labels, fills, hover cards, controls, and the Windows title bar, and survives app restarts. It does not change the database or sampling settings.
+Both desktop apps offer **System**, **Light**, and **Dark** under **Settings → Appearance → Theme**. The default is System. A choice takes effect immediately, including chart labels, fills, hover cards, controls, and the Windows title bar, and survives app restarts. It does not change the database or sampling settings.
 
 System follows Avalonia's effective desktop appearance on Linux and the Windows `AppsUseLightTheme` preference on Windows. The Windows app observes system preference changes while running. Linux follows the appearance supplied by the desktop/platform integration; if that integration does not expose a preference, Avalonia's default applies. Choosing Light or Dark overrides the system setting.
 

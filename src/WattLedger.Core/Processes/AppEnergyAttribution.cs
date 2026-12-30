@@ -36,6 +36,28 @@ public static class AppEnergyAttribution
 {
     public const string ModelVersion = "app-cpu-share-v1";
 
+    internal static EnergyAttributionResult? AttributeWindowsCpu(IReadOnlyList<AppCpuUsage> apps, double cpuWh)
+    {
+        var estimates = Share(apps, cpuWh);
+        return estimates is null
+            ? null
+            : new EnergyAttributionResult(ModelVersion, "CPU (Windows Energy Meter)", false, cpuWh, 0, estimates);
+    }
+
+    private static AppEnergyEstimate[]? Share(IReadOnlyList<AppCpuUsage> apps, double poolWh)
+    {
+        if (!double.IsFinite(poolWh) || poolWh <= 0) return null;
+
+        var active = apps.Where(app => app.CpuSeconds > 0).ToArray();
+        var seconds = active.Sum(app => app.CpuSeconds);
+        if (seconds <= 0) return null;
+
+        return active.Select(app => new AppEnergyEstimate(
+                app.Name, poolWh * (app.CpuSeconds / seconds), app.CpuSeconds))
+            .OrderByDescending(estimate => estimate.EstimatedWh)
+            .ToArray();
+    }
+
     public static EnergyAttributionResult? Attribute(
         IReadOnlyList<AppCpuUsage> apps,
         IReadOnlyList<EnergyDomainDelta> domains)
@@ -80,28 +102,8 @@ public static class AppEnergyAttribution
             return null;
         }
 
-        double denominator = 0;
-        foreach (var app in apps)
-        {
-            if (app.CpuSeconds > 0)
-            {
-                denominator += app.CpuSeconds;
-            }
-        }
-
-        if (denominator <= 0)
-        {
-            return null;
-        }
-
-        var estimates = apps
-            .Where(app => app.CpuSeconds > 0)
-            .Select(app => new AppEnergyEstimate(
-                app.Name,
-                poolWh * app.CpuSeconds / denominator,
-                app.CpuSeconds))
-            .OrderByDescending(estimate => estimate.EstimatedWh)
-            .ToArray();
+        var estimates = Share(apps, poolWh);
+        if (estimates is null) return null;
 
         // Remainder = readable energy that is neither the pool nor an ancestor of the pool
         // (package contains its core/uncore subdomains), so overlapping domains are never

@@ -28,22 +28,6 @@ public sealed class LanguagePreference(string? path = null)
     public void Save(AppLanguage language)
     {
         if (!Enum.IsDefined(language)) throw new ArgumentOutOfRangeException(nameof(language));
-        JsonObject settings;
-        try { settings = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject ?? new JsonObject(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { settings = new JsonObject(); }
-        settings["language"] = language.ToString();
-        var path = Path.GetFullPath(FilePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temporary, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            // As with theme saving, Unix overwrite has an unlink/rename boundary; Load tolerates a missing file.
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
+        PreferenceFile.Update(FilePath, "language", language.ToString());
     }
 }

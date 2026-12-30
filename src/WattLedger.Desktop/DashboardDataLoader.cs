@@ -12,8 +12,9 @@ internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPo
 /// when no attribution exists (no powercap domains, or recording was off) — the UI renders
 /// a placeholder, never a fabricated zero.</summary>
 internal sealed record AppResourceRow(string Name, string Cpu, double? Wh, string Sources, bool Partial,
-    IReadOnlyList<string>? Members = null)
+    IReadOnlyList<string>? Members = null, double? CpuShare = null)
 {
+    public string CpuLabel => CpuShare is { } share ? $"{Cpu} · {share:0.#%}" : Cpu;
     public string Energy => Wh is { } value
         ? AppText.Format("{0:0.00} Wh · {1}", value, Sources) + (Partial ? AppText.Get(" · partial") : "")
         : "";
@@ -26,8 +27,6 @@ internal sealed record AppResourceRow(string Name, string Cpu, double? Wh, strin
 /// <summary>Used by one background refresh at a time; only reads new samples after the initial load.</summary>
 internal sealed class DashboardDataLoader(WattLedgerService service)
 {
-    private const int MaxAppRows = 8;
-
     private readonly List<SampleRecord> _samples = [];
     private DateOnly? _date;
     private DateTimeOffset _lastRead;
@@ -84,11 +83,14 @@ internal sealed class DashboardDataLoader(WattLedgerService service)
         var end = LocalDay.End(date).AddTicks(-1);
         var usage = AppCategories.ByApplication(service.Database.GetAppCpuTotals(start, end),
             service.Database.GetAppEnergyTotals(start, end));
-        var apps = usage.Take(MaxAppRows).Select(app => new AppResourceRow(app.Name,
-            ReportBuilder.FormatDuration(app.CpuSeconds), app.EstimatedWh, app.Sources, app.Partial)).ToArray();
+        var totalSeconds = usage.Sum(x => x.CpuSeconds);
+        double? Share(double seconds) => totalSeconds > 0 ? Math.Clamp(seconds / totalSeconds, 0, 1) : null;
+        var apps = usage.Select(app => new AppResourceRow(app.Name,
+            ReportBuilder.FormatDuration(app.CpuSeconds), app.EstimatedWh, app.Sources, app.Partial,
+            CpuShare: Share(app.CpuSeconds))).ToArray();
         var categories = AppCategories.Summarize(usage).Select(group => new AppResourceRow(group.Name,
             ReportBuilder.FormatDuration(group.CpuSeconds), group.EstimatedWh, group.Sources, group.Partial,
-            group.Apps)).ToArray();
+            group.Apps, Share(group.CpuSeconds))).ToArray();
         return new DashboardSnapshot(report, points, apps, categories);
     }
 }

@@ -41,24 +41,7 @@ public sealed class ThemePreference
     public void Save(ThemeMode mode)
     {
         if (!Enum.IsDefined(mode)) throw new ArgumentOutOfRangeException(nameof(mode));
-        JsonObject settings;
-        try { settings = JsonNode.Parse(File.ReadAllText(FilePath)) as JsonObject ?? new JsonObject(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { settings = new JsonObject(); }
-        settings["theme"] = mode.ToString();
-        var path = Path.GetFullPath(FilePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            File.WriteAllText(temporary, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            // overwrite:true is unlink+rename on Unix rather than an atomic replace; a crash in between can drop the
-            // file, which Load already tolerates by defaulting back to System.
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            if (File.Exists(temporary)) File.Delete(temporary);
-        }
+        PreferenceFile.Update(FilePath, "theme", mode.ToString());
     }
 }
 
@@ -69,24 +52,27 @@ public static class ThemePalette
 
     private static readonly IReadOnlyDictionary<string, string> Dark = new Dictionary<string, string>
     {
-        ["WindowBackgroundBrush"] = "#0B0D10",
-        ["CardBrush"] = "#14181F",
-        ["CardAltBrush"] = "#10141A",
-        ["BorderBrush"] = "#2B3745",
-        ["TextBrush"] = "#E6EDF3",
-        ["MutedBrush"] = "#9AAABD",
+        ["WindowBackgroundBrush"] = "#161618",
+        ["SidebarBrush"] = "#202023",
+        ["AccentButtonBrush"] = "#0069D9",
+        ["BatteryFillBrush"] = "#48D997",
+        ["CardBrush"] = "#242427",
+        ["CardAltBrush"] = "#1D1D20",
+        ["BorderBrush"] = "#343438",
+        ["TextBrush"] = "#F5F5F7",
+        ["MutedBrush"] = "#ABABB4",
         ["GreenBrush"] = "#3DDC97",
         ["OrangeBrush"] = "#FFB454",
         ["BlueBrush"] = "#5AA9FF",
         ["RedBrush"] = "#FF6B6B",
-        ["ButtonBrush"] = "#202B38",
-        ["ButtonHoverBrush"] = "#29384A",
-        ["ButtonPressedBrush"] = "#35475E",
-        ["SelectionBrush"] = "#253C57",
-        ["RowHoverBrush"] = "#1B2633",
-        ["ChartGridBrush"] = "#263341",
+        ["ButtonBrush"] = "#343438",
+        ["ButtonHoverBrush"] = "#36363C",
+        ["ButtonPressedBrush"] = "#414149",
+        ["SelectionBrush"] = "#234466",
+        ["RowHoverBrush"] = "#2D3036",
+        ["ChartGridBrush"] = "#3B3B40",
         ["ChartZeroBrush"] = "#687D94",
-        ["ChartLabelBrush"] = "#9AAABD",
+        ["ChartLabelBrush"] = "#ABABB4",
         ["ChartPowerBrush"] = "#3DDC97",
         ["ChartBatteryBrush"] = "#5AA9FF",
         ["ChartSelectionBrush"] = "#405AA9FF",
@@ -96,26 +82,29 @@ public static class ThemePalette
     };
     private static readonly IReadOnlyDictionary<string, string> Light = new Dictionary<string, string>
     {
-        ["WindowBackgroundBrush"] = "#F3F6FA",
+        ["WindowBackgroundBrush"] = "#F5F5F7",
+        ["SidebarBrush"] = "#E9EBF0",
+        ["AccentButtonBrush"] = "#0066D4",
+        ["BatteryFillBrush"] = "#22B573",
         ["CardBrush"] = "#FFFFFF",
-        ["CardAltBrush"] = "#F6F8FB",
-        ["BorderBrush"] = "#CDD7E3",
-        ["TextBrush"] = "#172537",
-        ["MutedBrush"] = "#52647A",
+        ["CardAltBrush"] = "#FAFAFC",
+        ["BorderBrush"] = "#DFDFE4",
+        ["TextBrush"] = "#1D1D1F",
+        ["MutedBrush"] = "#606068",
         ["GreenBrush"] = "#087C52",
         ["OrangeBrush"] = "#9A5300",
-        ["BlueBrush"] = "#1664B7",
+        ["BlueBrush"] = "#0066CC",
         ["RedBrush"] = "#BB263B",
-        ["ButtonBrush"] = "#EAF0F7",
-        ["ButtonHoverBrush"] = "#DCE7F4",
-        ["ButtonPressedBrush"] = "#CCDCEF",
+        ["ButtonBrush"] = "#F0F0F3",
+        ["ButtonHoverBrush"] = "#E4E4E9",
+        ["ButtonPressedBrush"] = "#D9D9DF",
         ["SelectionBrush"] = "#D6E8FD",
-        ["RowHoverBrush"] = "#EDF3FA",
+        ["RowHoverBrush"] = "#F2F2F7",
         ["ChartGridBrush"] = "#DFE5ED",
         ["ChartZeroBrush"] = "#8B9CB1",
-        ["ChartLabelBrush"] = "#52647A",
+        ["ChartLabelBrush"] = "#606068",
         ["ChartPowerBrush"] = "#087C52",
-        ["ChartBatteryBrush"] = "#1664B7",
+        ["ChartBatteryBrush"] = "#0066CC",
         ["ChartSelectionBrush"] = "#301664B7",
         ["ChartHoverBrush"] = "#F7FFFFFF",
         ["ChartAreaTopColor"] = "#40087C52",

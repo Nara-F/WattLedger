@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using WattLedger.Desktop;
 
 namespace WattLedger.App;
@@ -9,17 +10,24 @@ public partial class PreviewWindow : Window
     public PreviewWindow()
     {
         InitializeComponent();
+        Bolt.Data = Geometry.Parse(DesktopGlyphs.Bolt);
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) Close();
         };
     }
 
+    internal void RefreshTheme() => BatteryIcon.InvalidateVisual();
+
     internal void Refresh(QuickPreview preview)
     {
         DataContext = preview;
-        Gauge.Visibility = preview.Level.HasValue ? Visibility.Visible : Visibility.Collapsed;
-        Gauge.Value = preview.Level ?? 0;
+        BatteryIcon.Update(preview.Level, preview.Charging);
+    }
+
+    private void MovePreview(object sender, MouseButtonEventArgs e)
+    {
+        if (e.LeftButton == MouseButtonState.Pressed) DragMove();
     }
 
     private void Dismiss(object sender, RoutedEventArgs e) => Close();
