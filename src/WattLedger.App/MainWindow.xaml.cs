@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         nameof(IsSidebarCompact), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
 
     public bool IsSidebarCompact => (bool)GetValue(IsSidebarCompactProperty);
+    internal bool StandbyAlertsEnabled => StandbyAlerts.IsChecked == true;
 
     private readonly WattLedgerService _service;
     private readonly MainViewModel _viewModel;
@@ -56,6 +57,7 @@ public partial class MainWindow : Window
         _service = service;
         var recording = _recordingPreference.Load();
         RecordAppUsage.IsChecked = recording;
+        StandbyAlerts.IsChecked = _recordingPreference.LoadStandbyAlerts();
         _service.SetAppRecording(recording);
         _viewModel = new MainViewModel(service);
         DataContext = _viewModel;
@@ -289,6 +291,12 @@ public partial class MainWindow : Window
 
     private void Navigate_Click(object sender, RoutedEventArgs e) => ShowPage((Button)sender);
 
+    private void ShowStandbyHistory_Click(object sender, RoutedEventArgs e)
+    {
+        ShowPage(SessionsButton);
+        SessionsButton.Focus();
+    }
+
     private void ShowPage(Button selected)
     {
         if (selected != SettingsButton) _lastPage = selected;
@@ -318,6 +326,17 @@ public partial class MainWindow : Window
         {
             _lastPage.Focus();
             RefreshIfVisible();
+        }
+    }
+
+    private void StandbyAlerts_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = StandbyAlertsEnabled;
+        try { _recordingPreference.SaveStandbyAlerts(enabled); }
+        catch (Exception ex)
+        {
+            StandbyAlerts.IsChecked = !enabled;
+            MessageBox.Show(this, ex.Message, Get("Could not save notification preference"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

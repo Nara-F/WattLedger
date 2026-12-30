@@ -45,3 +45,30 @@ internal sealed record HistoryView(string Heading, string Details, IReadOnlyList
         ReportBuilder.FormatDuration(report.ActiveSeconds), ReportBuilder.FormatDuration(report.StandbySeconds))
         + (report.StandbyEnergyIncomplete ? Get(" · partial") : "");
 }
+
+internal static class StandbyText
+{
+    public static string Notification(StandbyAssessment assessment) =>
+        Format("Last sleep {0:0.00} W · median {1:0.00} W over {2} earlier sleeps",
+            assessment.Session.AverageWatts, assessment.BaselineWatts, assessment.SampleCount);
+
+    public static string Describe(StandbyAssessment? assessment, string? hint)
+    {
+        if (assessment is null) return "";
+        var summary = assessment.Status switch
+        {
+            StandbyStatus.Elevated => Get("High standby drain") + " · " + Notification(assessment),
+            StandbyStatus.Normal => Get("Within usual range") + " · " + Notification(assessment),
+            StandbyStatus.InsufficientHistory => Format("Building your baseline · {0} of {1} previous sleeps",
+                assessment.SampleCount, StandbyAnalyzer.MinimumSamples),
+            StandbyStatus.Unconfirmed => Get("Inferred gaps are excluded from the baseline."),
+            StandbyStatus.NotOnBattery => Get("Comparison requires battery power at both ends."),
+            StandbyStatus.MissingEnergy => Get("No comparable capacity change."),
+            StandbyStatus.TooShort => Get("Comparison requires at least one hour of sleep."),
+            _ => ""
+        };
+        return assessment.Session.IsSleepConfirmed
+            ? summary + " · " + Format("Wake hint: {0}", Get(hint ?? "Unavailable"))
+            : summary;
+    }
+}

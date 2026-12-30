@@ -104,6 +104,8 @@ Linux session tracking deliberately requires a present system battery and eviden
 
 ### Standby accounting
 
+See [standby analysis](standby-analysis.md) for the 30-day comparison, alert thresholds, exclusions and limits of local wake hints.
+
 Windows and Linux use the same evidence rules. The Windows desktop observes `PowerModeChanged` and the Linux desktop observes logind. A suspend followed by a confirmed resume separates the samples on either side, even when they are at most 60 seconds apart. A timestamp gap longer than 60 seconds without the event pair is **inferred**. A stalled process can produce exactly that pattern. A sampler without power notifications, such as the CLI, can only infer gaps from timestamps.
 
 The evidence describes a transition. It cannot distinguish S0, S3 or hibernation, or tell how much of the interval the machine spent asleep. Existing Windows `ModernStandby` rows retain their original type in SQLite and are read as inferred. A new gap resets the running power estimate so that pre-suspend samples do not affect the remaining time after resume.

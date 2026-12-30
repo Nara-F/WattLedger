@@ -116,6 +116,51 @@ public sealed class ServiceIntegrationTests
     }
 
     [Fact]
+    public async Task StandbyElevated_fires_once_on_confirmed_resume_after_three_qualifying_sleeps()
+    {
+        using var fixture = new ServiceFixture();
+        var service = fixture.Service;
+        var start = fixture.LocalMorning;
+        var wake = start.AddHours(8);
+        fixture.Sensors.Enqueue(Battery(start, 6_000, 60_000));
+        fixture.Sensors.Enqueue(Battery(wake, 6_000, 52_000));
+        fixture.Sensors.Enqueue(Battery(wake.AddSeconds(5), 6_000, 51_990));
+        service.SampleOnce();
+        for (var i = 1; i <= 3; i++)
+        {
+            service.Database.UpsertSession(new SessionRecord
+            {
+                Start = start.AddDays(-i),
+                End = wake.AddDays(-i),
+                StartRemainingMwh = 60_000,
+                EndRemainingMwh = 58_000,
+                Type = "SleepGap",
+                Note = "Suspend/resume event confirmed; battery at both endpoints; energy estimated from capacity change",
+                EnergyWh = 2,
+                AverageWatts = 0.25
+            });
+        }
+
+        var alert = new TaskCompletionSource<Reporting.StandbyAssessment>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var count = 0;
+        service.StandbyElevated += (_, assessment) =>
+        {
+            Interlocked.Increment(ref count);
+            alert.TrySetResult(assessment);
+        };
+        service.NotifySuspend();
+        service.NotifyResume();
+        var result = await alert.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.True(result.IsAnomaly);
+        Assert.Equal(wake, result.Session.End);
+        Assert.Equal(3, result.SampleCount);
+        Assert.Equal(0.25, result.BaselineWatts);
+
+        Assert.Equal(wake.AddSeconds(5), service.SampleOnce().Timestamp);
+        Assert.Equal(1, count);
+    }
+
+    [Fact]
     public async Task Duplicate_resume_before_sampling_preserves_one_confirmed_interval()
     {
         using var fixture = new ServiceFixture();

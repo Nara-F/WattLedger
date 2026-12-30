@@ -50,6 +50,7 @@ public sealed class WattLedgerService : IDisposable
     public event EventHandler<LedgerStatus>? StatusUpdated;
     public event EventHandler<SampleRecord>? SampleRecorded;
     public event EventHandler<string>? Error;
+    public event EventHandler<StandbyAssessment>? StandbyElevated;
 
     public LedgerStatus? Latest { get; private set; }
     public string DatabasePath => _database.DatabasePath;
@@ -397,11 +398,32 @@ public sealed class WattLedgerService : IDisposable
             // Never estimate the new running average from pre-suspend power
             // readings, or from a pair of capacity samples spanning the gap.
             if (completed.IsSleepGap) _recentSamples.Clear();
+            if (completed.IsSleepConfirmed && StandbyElevated is not null)
+                CheckStandby(completed);
         }
 
         if (result.Current is { DurationSeconds: > 0 })
         {
             _database.UpsertSession(result.Current);
+        }
+    }
+
+    // Run once at the transition, even with the dashboard hidden. A notification
+    // failure must not roll back a persisted interval or disrupt sampling.
+    private void CheckStandby(SessionRecord completed)
+    {
+        try
+        {
+            var history = GetHistory(completed.End, StandbyAnalyzer.HistoryDays);
+            var result = StandbyAnalyzer.Analyze(history.SleepSessions);
+            if (result is { IsAnomaly: true } &&
+                result.Session.Start.ToUnixTimeMilliseconds() == completed.Start.ToUnixTimeMilliseconds() &&
+                result.Session.End.ToUnixTimeMilliseconds() == completed.End.ToUnixTimeMilliseconds())
+                StandbyElevated?.Invoke(this, result);
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Trace.TraceWarning("Standby notification unavailable: {0}", ex.Message);
         }
     }
 

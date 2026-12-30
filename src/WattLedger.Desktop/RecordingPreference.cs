@@ -9,11 +9,15 @@ public sealed class RecordingPreference(string? path = null)
 {
     public string FilePath { get; } = path ?? ThemePreference.DefaultPath;
 
-    public bool Load()
+    public bool Load() => Read("recordAppUsage");
+    public bool LoadStandbyAlerts() => Read("standbyAlerts");
+    public void SaveStandbyAlerts(bool enabled) => PreferenceFile.Update(FilePath, "standbyAlerts", enabled);
+
+    private bool Read(string key)
     {
         try
         {
-            return JsonNode.Parse(File.ReadAllText(FilePath))?["recordAppUsage"]?.GetValue<bool>() == true;
+            return JsonNode.Parse(File.ReadAllText(FilePath))?[key]?.GetValue<bool>() == true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException)
         {

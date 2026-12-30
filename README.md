@@ -6,7 +6,7 @@ English · [简体中文](README.zh-CN.md)
 
 WattLedger records how much energy your battery actually delivers, separates active use from sleep, breaks system power down into package / CPU / GPU / DRAM where the hardware exposes it, and keeps a long-term battery-health history. No kernel driver, no administrator rights for basic battery readings, no network, no telemetry.
 
-Current source: **0.3.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+Current source: **0.4.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
 
 ## Install and review history
 
@@ -17,11 +17,15 @@ Choose a matching [release](https://github.com/dazi9/WattLedger/releases) from 0
 
 Open **Sessions** for the latest complete sleep or gap. Expand **30-day history** to compare recorded days. Daily totals prorate cross-midnight intervals by elapsed time. Whole intervals appear separately and never count twice. Run `wattledger history --days 7` for 1–366 days and add `--json` for structured output.
 
-[Sessions with synthetic readings](docs/history.png)
+## Was last night's drain unusual?
 
-![WattLedger dashboard with synthetic demonstration data](docs/desktop-overview.png)
+Keep WattLedger running while the laptop sleeps. Version 0.4 compares the latest confirmed, unplugged sleep with up to seven earlier ones in the past 30 days. After three eligible earlier sleeps, the Overview page flags unusually high drain. Open **Sessions** for the comparison and any available wake hint, or run `wattledger standby --json`.
 
-*Synthetic demonstration data.*
+Enable **Settings → Notifications → Standby drain alerts** for system notifications. They are off by default. A wake hint may explain what woke the machine. It cannot identify what consumed the energy. See [how the comparison works](docs/standby-analysis.md).
+
+![Standby comparison and history in the Linux desktop, using synthetic data](docs/standby.png)
+
+[Overview](docs/desktop-overview.png) · [Daily totals](docs/history.png) · Synthetic data
 
 ## Why another battery tool?
 
@@ -229,7 +233,8 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 - **0.1:** Windows energy journal, tray app, CLI, CSV/JSON/Markdown export, battery health.
 - **0.2.x:** shared chart navigation and statistics, themes, day-boundary-safe reports, native Wayland backend, precision-touchpad pinch, English/Simplified Chinese UI.
 - **0.3** adds whole overnight intervals and 30-day summaries on the Sessions page.
-- **Later:** historical/multi-day chart navigation, standby alerts, additional packaging and architectures, standardized battery-rundown validation.
+- **0.4** adds a personal standby baseline, wake hints and optional alerts.
+- **Later** plans include multi-day chart navigation, additional packaging and architectures, standardized battery-rundown validation.
 
 ## Limitations
 

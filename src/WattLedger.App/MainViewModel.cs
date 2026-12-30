@@ -31,6 +31,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _todayDetailText = "—";
     private string _historyHeading = "—";
     private string _historyDetails = "";
+    private string _historyInsight = "";
+    private bool _isStandbyElevated;
+    public string HistoryInsight { get => _historyInsight; private set => Set(ref _historyInsight, value); }
+    public bool IsStandbyElevated { get => _isStandbyElevated; private set => Set(ref _isStandbyElevated, value); }
     private string _stateText = Get("STARTING");
     private string _statusText = Get("Collecting the first sample…");
     private Brush _powerBrush = GreenBrush;
@@ -194,7 +198,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         try
         {
-            var snapshot = await Task.Run(() => _dataLoader.Load(DateTimeOffset.Now));
+            var snapshot = await _dataLoader.LoadAsync(DateTimeOffset.Now);
             ApplyReport(snapshot);
 
             ChartSamples = snapshot.Samples;
@@ -222,6 +226,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         var history = HistoryView.Create(snapshot.History);
         HistoryHeading = history.Heading;
         HistoryDetails = history.Details;
+        HistoryInsight = StandbyText.Describe(snapshot.Assessment, snapshot.WakeHint);
+        IsStandbyElevated = snapshot.Assessment?.IsAnomaly == true;
         // Keep older rows and the reader's scroll position stable on each live refresh.
         for (var i = 0; i < history.Days.Count; i++)
         {

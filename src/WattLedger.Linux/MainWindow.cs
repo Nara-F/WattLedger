@@ -120,6 +120,7 @@ internal sealed partial class MainWindow : Window
         _trayIcon = CreateTrayIcon();
 
         _service.StatusUpdated += OnStatusUpdated;
+        _service.StandbyElevated += OnStandbyElevated;
         _service.SampleRecorded += OnSampleRecorded;
         _service.Error += OnError;
         Opened += OnOpened;
@@ -812,6 +813,7 @@ internal sealed partial class MainWindow : Window
         _reportRefreshTimer.Tick -= OnReportRefresh;
         _trayHostDetector.AvailabilityChanged -= OnTrayHostAvailabilityChanged;
         _service.StatusUpdated -= OnStatusUpdated;
+        _service.StandbyElevated -= OnStandbyElevated;
         _service.SampleRecorded -= OnSampleRecorded;
         _service.Error -= OnError;
         await _reportRefreshTask;
@@ -963,7 +965,7 @@ internal sealed partial class MainWindow : Window
     {
         try
         {
-            var snapshot = await Task.Run(() => _dataLoader.Load(DateTimeOffset.Now));
+            var snapshot = await _dataLoader.LoadAsync(DateTimeOffset.Now);
             if (!CanRefresh)
             {
                 _reportRefresh.MarkDirty();
@@ -988,7 +990,7 @@ internal sealed partial class MainWindow : Window
         var report = snapshot.Report;
         _today.Text = $"{report.DischargeWh:0.0} Wh";
         _todayDetail.Text = HistoryView.Today(report);
-        ApplyHistory(HistoryView.Create(snapshot.History));
+        ApplyHistory(HistoryView.Create(snapshot.History), snapshot);
 
         if (updateSamples) _chart.Samples = snapshot.Samples;
         UpdateChartRange();

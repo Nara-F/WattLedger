@@ -15,6 +15,7 @@ internal sealed partial class MainWindow
     private readonly ToggleSwitch _login = new() { Name = "StartAtLogin" };
     private readonly Button _startup = new();
     private readonly Button _removeStartup = new() { [!ContentControl.ContentProperty] = Localized("Disable start at login") };
+    private readonly ToggleSwitch _standbyAlerts = new() { Name = "StandbyAlerts" };
     private readonly ToggleSwitch _recordApps = new() { Name = "RecordAppUsage" };
     private readonly TextBlock _settingsError = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brush("RedBrush") };
 
@@ -65,6 +66,25 @@ internal sealed partial class MainWindow
             }
         };
 
+        _standbyAlerts.IsChecked = _recording.LoadStandbyAlerts();
+        _standbyAlerts.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Standby drain alerts"));
+        _standbyAlerts.Bind(ToggleSwitch.OnContentProperty, Localized("On"));
+        _standbyAlerts.Bind(ToggleSwitch.OffContentProperty, Localized("Off"));
+        _standbyAlerts.Click += (_, _) =>
+        {
+            var enabled = _standbyAlerts.IsChecked == true;
+            try
+            {
+                _recording.SaveStandbyAlerts(enabled);
+                _settingsError.Text = "";
+            }
+            catch (Exception ex)
+            {
+                _standbyAlerts.IsChecked = !enabled;
+                _settingsError.Text = AppText.Get("Could not save notification preference") + " · " + ex.Message;
+            }
+        };
+
         var appearance = new StackPanel
         {
             Spacing = 12,
@@ -88,6 +108,9 @@ internal sealed partial class MainWindow
                 ValueText("Privacy", 14, "MutedBrush"),
                 PanelBorder(SettingRow("Record app usage", _recordApps,
                     "Store app names and CPU time locally. Energy estimates require supported counters.")),
+                ValueText("Notifications", 14, "MutedBrush"),
+                PanelBorder(SettingRow("Standby drain alerts", _standbyAlerts,
+                    "Show a system notification when a confirmed sleep uses more battery than usual.")),
                 _settingsError
             }
         };

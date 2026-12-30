@@ -4,6 +4,14 @@ All notable changes to WattLedger are documented here. The format is based on [K
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Added
+
+- Compare the most recent confirmed battery sleep with the median of three to seven earlier sleeps from the last 30 days. See the comparison on the Sessions page or run `wattledger standby --json`.
+- Open an elevated reading from Overview and optionally request a desktop notification on resume. Inferred gaps, short sleeps and unreliable energy readings cannot trigger an alert.
+- Show a best-effort wake hint from local Windows or Linux system events when available. Raw events are never stored in the ledger.
+
 ## [0.3.0]
 
 ### Added

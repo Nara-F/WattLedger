@@ -10,6 +10,7 @@ using Hardcodet.Wpf.TaskbarNotification;
 using Microsoft.Win32;
 using WattLedger.Core.Engine;
 using WattLedger.Core.Models;
+using WattLedger.Core.Reporting;
 using WattLedger.Desktop;
 using PixelPoint = System.Drawing.Point;
 using static WattLedger.Desktop.AppText;
@@ -60,6 +61,7 @@ public partial class App : Application
             _service = new WattLedgerService(GetOption(e.Args, "--db"));
             _service.Initialize();
             _service.StatusUpdated += OnStatusUpdated;
+            _service.StandbyElevated += OnStandbyElevated;
             _service.Error += OnSamplingError;
 
             _window = new MainWindow(_service);
@@ -320,6 +322,29 @@ public partial class App : Application
             UpdateTrayTooltip(null);
         });
 
+    private void OnStandbyElevated(object? sender, StandbyAssessment assessment)
+    {
+        if (Dispatcher.HasShutdownStarted) return;
+        // The sampler can raise this event while the window is hidden. Read
+        // the switch on the UI thread, including changes made after resume.
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_exiting || Dispatcher.HasShutdownStarted || _tray is null ||
+                _window?.StandbyAlertsEnabled != true) return;
+            try
+            {
+                _tray.ShowBalloonTip(AppText.Get("High standby drain"),
+                    StandbyText.Notification(assessment), BalloonIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                // The system tray can disappear during a shell restart. The
+                // finding remains available in the session history.
+                Debug.WriteLine(ex.Message);
+            }
+        });
+    }
+
     private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
     {
         switch (e.Mode)
@@ -358,6 +383,7 @@ public partial class App : Application
         if (_service is not null)
         {
             _service.StatusUpdated -= OnStatusUpdated;
+            _service.StandbyElevated -= OnStandbyElevated;
             _service.Error -= OnSamplingError;
         }
         _service?.Dispose();

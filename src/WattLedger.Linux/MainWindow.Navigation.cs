@@ -52,7 +52,7 @@ internal sealed partial class MainWindow
         _dashboard.Content = new StackPanel
         {
             Spacing = 16,
-            Children = { CreateMetrics(), CreateChartPanel(), _platformStatus }
+            Children = { CreateMetrics(), _standbyWarning, CreateChartPanel(), _platformStatus }
         };
         _applications.VerticalContentAlignment = _sessions.VerticalContentAlignment = VerticalAlignment.Top;
         _applications.Content = CreateAppsPanel();

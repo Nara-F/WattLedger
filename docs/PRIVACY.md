@@ -7,7 +7,7 @@ WattLedger is designed to work entirely on your machine.
 - Battery samples: timestamp, percentage, remaining/full/design capacity, voltage, charge/discharge rate, AC state, optional RAPL power values, brightness, foreground process name, and battery device name. Values unavailable from the platform or hardware remain unavailable rather than fabricated.
 - Session summaries: AC/charging/battery/standby segments, duration, energy, average/peak watts.
 - Battery-health snapshots: design capacity, full-charge capacity, cycle count, health percentage.
-- User interface preferences (`preferences.json`): saved theme (`System` / `Light` / `Dark`) and app recording preference and display language (`System` / `English` / `SimplifiedChinese`).
+- User interface preferences (`preferences.json`): saved theme (`System` / `Light` / `Dark`), app recording and standby notification preferences, and display language (`System` / `English` / `SimplifiedChinese`).
 
 On Windows, data and preferences are stored in:
 
@@ -17,6 +17,12 @@ On Windows, data and preferences are stored in:
 ```
 
 On Linux, the default database is `$XDG_DATA_HOME/wattledger/wattledger.db` (falling back to `~/.local/share/wattledger/wattledger.db`), and preferences are stored at `$XDG_CONFIG_HOME/wattledger/preferences.json` (falling back to `~/.config/wattledger/preferences.json`). The desktop app and CLI share that platform's database. An explicit `--db` path overrides the default. Unsupported Linux fields such as brightness and foreground process remain unavailable; Linux powercap energy domains (`/sys/class/powercap`) are read only when exposed and readable by the current user without elevated privileges.
+
+## Standby diagnostics
+
+The dashboard and `wattledger standby` may read a narrow time window of the local Windows System log or Linux system journal around a confirmed resume. The [wake hint](standby-analysis.md) is reduced to a category or IRQ and cached in memory. Raw log entries are never saved to the ledger. The comparison always uses local session records.
+
+System notifications are off by default. Enabling them shares the last average wattage, earlier median and sample count with the local notification service. These values may be visible on the lock screen or in notification history.
 
 ## Application recording
 

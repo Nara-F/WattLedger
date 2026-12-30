@@ -6,7 +6,11 @@ using WattLedger.Core.Time;
 
 namespace WattLedger.Desktop;
 
-internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPoint> Samples, IReadOnlyList<AppResourceRow> Apps, IReadOnlyList<AppResourceRow> Categories, HistoryReport History);
+internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPoint> Samples, IReadOnlyList<AppResourceRow> Apps, IReadOnlyList<AppResourceRow> Categories, HistoryReport History)
+{
+    public StandbyAssessment? Assessment { get; init; }
+    public string? WakeHint { get; init; }
+}
 
 /// <summary>One pre-formatted row of the desktop "apps today" panel. Energy text is empty
 /// when no attribution exists (no powercap domains, or recording was off) — the UI renders
@@ -34,6 +38,14 @@ internal sealed class DashboardDataLoader(WattLedgerService service)
     private int _loadedVersion;
 
     public void Invalidate() => Interlocked.Increment(ref _invalidation);
+
+    public async Task<DashboardSnapshot> LoadAsync(DateTimeOffset now)
+    {
+        var snapshot = await Task.Run(() => Load(now)).ConfigureAwait(false);
+        if (snapshot.Assessment is not { Session.IsSleepConfirmed: true } assessment) return snapshot;
+        var hint = await WattLedger.Core.Native.WakeSourceReader.ReadAsync(assessment.Session).ConfigureAwait(false);
+        return snapshot with { WakeHint = hint };
+    }
 
     public DashboardSnapshot Load(DateTimeOffset now)
     {
@@ -91,6 +103,10 @@ internal sealed class DashboardDataLoader(WattLedgerService service)
         var categories = AppCategories.Summarize(usage).Select(group => new AppResourceRow(group.Name,
             ReportBuilder.FormatDuration(group.CpuSeconds), group.EstimatedWh, group.Sources, group.Partial,
             group.Apps, Share(group.CpuSeconds))).ToArray();
-        return new DashboardSnapshot(report, points, apps, categories, service.GetHistory(now, 30));
+        var history = service.GetHistory(now, StandbyAnalyzer.HistoryDays);
+        return new DashboardSnapshot(report, points, apps, categories, history)
+        {
+            Assessment = StandbyAnalyzer.Analyze(history.SleepSessions)
+        };
     }
 }

@@ -54,6 +54,7 @@ internal static class Program
                 "watch" => await RunWatchAsync(service, options),
                 "apps" => await RunAppsAsync(service, options),
                 "apps-report" => RunAppsReport(service, options),
+                "standby" => await RunStandbyAsync(service, options),
                 "history" => RunHistory(service, options),
                 "today" => RunReport(service, DateOnly.FromDateTime(DateTime.Now)),
                 "report" => RunReport(service, ParseDate(options.GetValueOrDefault("date"))),
@@ -68,6 +69,52 @@ internal static class Program
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
+    }
+
+    private static async Task<int> RunStandbyAsync(WattLedgerService service, IReadOnlyDictionary<string, string> options)
+    {
+        var history = service.GetHistory(DateTimeOffset.Now, StandbyAnalyzer.HistoryDays);
+        var result = StandbyAnalyzer.Analyze(history.SleepSessions);
+        var hint = result is null ? null : await WakeSourceReader.ReadAsync(result.Session);
+        if (options.ContainsKey("json"))
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                HistoryDays = StandbyAnalyzer.HistoryDays,
+                Status = result?.Status.ToString() ?? "NoHistory",
+                Session = result?.Session,
+                BaselineWatts = result?.BaselineWatts,
+                SampleCount = result?.SampleCount ?? 0,
+                IsAnomaly = result?.IsAnomaly ?? false,
+                WakeHint = hint
+            }));
+            return 0;
+        }
+        if (result is null)
+        {
+            AnsiConsole.WriteLine("No sleep or sampling gap recorded in the past 30 days.");
+            return 0;
+        }
+
+        var s = result.Session;
+        AnsiConsole.WriteLine($"{s.Start.ToLocalTime():yyyy-MM-dd HH:mm} → {s.End.ToLocalTime():yyyy-MM-dd HH:mm} · " +
+            ReportBuilder.FormatDuration(s.DurationSeconds));
+        if (s.HasEnergy) AnsiConsole.WriteLine($"Net battery change: {s.EnergyWh:0.00} Wh · {s.AverageWatts:0.00} W");
+        else AnsiConsole.WriteLine("Battery energy unavailable.");
+        AnsiConsole.WriteLine(result.Status switch
+        {
+            StandbyStatus.Elevated => "High standby drain",
+            StandbyStatus.Normal => "Within the alert threshold",
+            StandbyStatus.InsufficientHistory => $"Building baseline ({result.SampleCount}/{StandbyAnalyzer.MinimumSamples} earlier sleeps)",
+            StandbyStatus.Unconfirmed => "Inferred sampling gap. Sleep was not confirmed.",
+            StandbyStatus.TooShort => "Less than one hour. Skipped comparison.",
+            StandbyStatus.NotOnBattery => "Battery power not confirmed at both ends.",
+            _ => "Missing capacity or a net charge. Skipped comparison."
+        });
+        if (result.BaselineWatts is { } median)
+            AnsiConsole.WriteLine($"Median of {result.SampleCount} earlier sleeps: {median:0.00} W");
+        if (s.IsSleepConfirmed) AnsiConsole.WriteLine($"Wake hint: {hint ?? "unavailable"}");
+        return 0;
     }
 
     private static int RunHistory(WattLedgerService service, IReadOnlyDictionary<string, string> options)
@@ -754,6 +801,7 @@ internal static class Program
         AnsiConsole.WriteLine("                                    Per-application CPU usage over a short window (resource usage, not energy)");
         AnsiConsole.WriteLine("  wattledger apps-report [--date yyyy-MM-dd] [--top n] [--categories]");
         AnsiConsole.WriteLine("                                    Daily CPU time and estimated energy by application or category");
+        AnsiConsole.WriteLine("  wattledger standby [--json]        Last interval, personal baseline and available wake hint");
         AnsiConsole.WriteLine("  wattledger history [--days 1..366] [--json]   Daily summaries and whole sleep intervals (default 30 days)");
         AnsiConsole.WriteLine("  wattledger today                  Show today's energy ledger");
         AnsiConsole.WriteLine("  wattledger report --date 2026-10-20");
