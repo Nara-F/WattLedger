@@ -254,3 +254,5 @@ Wh are CPU-share estimates where powercap readings exist. A dash means unavailab
 ## Tray behavior
 
 Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. Windows keeps double-click to open the dashboard. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
+
+Choose **Quick preview** from the dashboard or tray menu. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.

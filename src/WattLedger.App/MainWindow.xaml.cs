@@ -219,6 +219,8 @@ public partial class MainWindow : Window
         Hide();
     }
 
+    private void Preview_Click(object sender, RoutedEventArgs e) => (Application.Current as App)?.ShowPreview();
+
     private void Hide_Click(object sender, RoutedEventArgs e) => Hide();
 
     private void Exit_Click(object sender, RoutedEventArgs e)

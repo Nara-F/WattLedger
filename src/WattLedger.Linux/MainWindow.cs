@@ -64,6 +64,7 @@ internal sealed class MainWindow : Window
     private readonly MenuItem _startupMenuItem;
     private readonly TrayIcon _trayIcon;
     private NativeMenuItem? _trayStatus;
+    private PreviewWindow? _preview;
     private NativeMenuItem? _trayHide;
     private bool _samplingError;
     private readonly DispatcherTimer _reportRefreshTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
@@ -176,6 +177,7 @@ internal sealed class MainWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs args) => Post(() =>
     {
         _trayIcon.Menu = CreateTrayMenu();
+        _preview?.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
         if (_languageSelector is not null && !Equals(_languageSelector.SelectedItem, AppText.CurrentLanguage))
             _languageSelector.SelectedItem = AppText.CurrentLanguage;
         _startupMenuItem.Header = AppText.Get(StartupRegistration.IsEnabled ? "Disable start at login" : "Start at login");
@@ -567,6 +569,7 @@ internal sealed class MainWindow : Window
     private Control CreateFooter()
     {
         var bar = new WrapPanel();
+        bar.Children.Add(ActionButton("Quick preview", ShowPreview));
         bar.Children.Add(ActionMenu("Application",
             ActionMenuItem("Export CSV", () => ExportAsync("csv")),
             ActionMenuItem("Export Markdown", () => ExportAsync("md")),
@@ -730,6 +733,20 @@ internal sealed class MainWindow : Window
         return tray;
     }
 
+    private void ShowPreview()
+    {
+        if (_disposed) return;
+        if (_preview is null)
+        {
+            _preview = new PreviewWindow(ShowWindow);
+            _preview.Closed += (_, _) => _preview = null;
+        }
+        _preview.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
+        _preview.Show();
+        _preview.WindowState = WindowState.Normal;
+        _preview.Activate();
+    }
+
     private NativeMenu CreateTrayMenu()
     {
         var menu = new NativeMenu();
@@ -748,6 +765,9 @@ internal sealed class MainWindow : Window
         exit.Click += (_, _) => Quit();
         menu.Add(_trayStatus);
         menu.Add(new NativeMenuItemSeparator());
+        var preview = new NativeMenuItem(AppText.Get("Quick preview"));
+        preview.Click += (_, _) => ShowPreview();
+        menu.Add(preview);
         menu.Add(show);
         menu.Add(_trayHide);
         menu.Add(data);
@@ -878,6 +898,7 @@ internal sealed class MainWindow : Window
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        _preview?.Close();
         AppText.LanguageChanged -= OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged -= OnThemeChanged;
         _reportRefreshTimer.Stop();
@@ -1321,6 +1342,7 @@ internal sealed class MainWindow : Window
 
     private void UpdateTrayTooltip(LedgerStatus? status)
     {
+        _preview?.Refresh(QuickPreview.From(status, _startupError is not null, _samplingError));
         var text = TrayStatus.Describe(status, _startupError is not null, _samplingError);
         if (_trayIcon.ToolTipText != text) _trayIcon.ToolTipText = text;
         if (_trayStatus is not null && _trayStatus.Header != text) _trayStatus.Header = text;
