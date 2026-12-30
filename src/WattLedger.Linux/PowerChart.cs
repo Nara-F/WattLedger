@@ -414,7 +414,7 @@ internal sealed class PowerChart : Control
         {
             var power = hovered.Watts is { } watts ? $"{watts:+0.00;-0.00;0.00} W" : AppText.Get("power unavailable");
             var percent = hovered.BatteryPercent is { } battery ? $"{battery}%" : AppText.Get("battery unavailable");
-            var text = _hoverText ??= Text($"{hovered.Timestamp.ToLocalTime():MM-dd HH:mm:ss}  ·  {power}  ·  {percent}", 11);
+            var text = _hoverText ??= Text($"{hovered.Timestamp.ToLocalTime():MM-dd HH:mm:ss}  ·  {power}  ·  {percent}", 13);
             var x = Math.Max(layout.PlotLeft, Math.Min(XAt(hovered.Timestamp, layout) + 10, Bounds.Width - text.Width - 12));
             context.DrawRectangle(HoverBrush, null, new Rect(x - 5, layout.PlotTop + 4, text.Width + 10, text.Height + 8), 4, 4);
             context.DrawText(text, new Point(x, layout.PlotTop + 8));
@@ -435,7 +435,8 @@ internal sealed class PowerChart : Control
         {
             var value = layout.PowerMaximum - (layout.PowerMaximum - layout.PowerMinimum) * i / 5;
             var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / 5;
-            _labels.Add((Text($"{value:0} W"), new Point(2, y - 7)));
+            var watts = Text($"{value:0} W");
+            _labels.Add((watts, new Point(Math.Max(0, layout.PlotLeft - 6 - watts.Width), y - watts.Height / 2)));
             _labels.Add((Text($"{100 - i * 20}%"), new Point(layout.PlotRight + 6, y - 7)));
         }
         foreach (var tick in layout.TimeTicks)
@@ -484,6 +485,6 @@ internal sealed class PowerChart : Control
         (time - layout.TimeStart).TotalSeconds / (layout.TimeEnd - layout.TimeStart).TotalSeconds * (layout.PlotRight - layout.PlotLeft);
     private static bool InPlot(Point point, PowerChartLayout layout) => point.X >= layout.PlotLeft && point.X <= layout.PlotRight && point.Y >= layout.PlotTop && point.Y <= layout.PlotBottom;
     private static IBrush Brush(string key) => ThemeResources.Brush(key);
-    private static FormattedText Text(string text, double size = 9) => new(text, System.Globalization.CultureInfo.CurrentCulture,
-        FlowDirection.LeftToRight, new Typeface("sans-serif"), size, LabelBrush);
+    private static FormattedText Text(string text, double size = 12) => new(text, System.Globalization.CultureInfo.CurrentCulture,
+        FlowDirection.LeftToRight, new Typeface(ThemeResources.InterfaceFont), size, LabelBrush);
 }

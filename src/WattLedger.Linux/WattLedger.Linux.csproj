@@ -38,4 +38,10 @@
     <Compile Include="../WattLedger.Desktop/LanguagePreference.cs" Link="Shared/LanguagePreference.cs" />
     <EmbeddedResource Include="../WattLedger.Desktop/Strings.zh-CN.json" LogicalName="WattLedger.Desktop.Strings.zh-CN.json" WithCulture="false" />
   </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="../WattLedger.Desktop/Fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../WattLedger.Desktop/Fonts/*-OFL.txt" Link="Fonts/%(Filename)%(Extension)" />
+    <None Include="../WattLedger.Desktop/Fonts/*-OFL.txt" Link="Fonts/%(Filename)%(Extension)"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
 </Project>

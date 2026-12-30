@@ -377,10 +377,20 @@ public sealed class LinuxDesktopTests
             Assert.Contains("used", summary.Text);
             from.Text = "not a time";
             calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
-            Assert.Contains("Enter two times", summary.Text);
+            var validation = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionValidation");
+            Assert.Contains("Enter two times", validation.Text);
+            Assert.True(validation.IsVisible);
+            Assert.Contains("invalid", from.Classes);
+            Assert.DoesNotContain("invalid", to.Classes);
 
             from.Text = "00:00:00";
-            calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            to.Focus();
+            window.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, "\r");
+            Assert.False(validation.IsVisible);
+            Assert.DoesNotContain("invalid", from.Classes);
+            Assert.Equal(32, from.MinHeight);
+            Assert.Equal(from.MinHeight, to.MinHeight);
+            Assert.Equal(to.MinHeight, calculate.MinHeight);
             if (Environment.GetEnvironmentVariable("WATTLEDGER_PREVIEW_PATH") is { Length: > 0 } path)
             {
                 window.Height = 1050;
@@ -458,7 +468,7 @@ public sealed class LinuxDesktopTests
             var from = Assert.Single(controls.OfType<TextBox>(), box => box.Name == "SelectionStart");
             var to = Assert.Single(controls.OfType<TextBox>(), box => box.Name == "SelectionEnd");
             var calculate = Assert.Single(controls.OfType<Button>(), button => Equals(button.Content, "Calculate"));
-            var summary = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionSummary");
+            var summary = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionValidation");
             from.Text = "23:00";
             to.Text = "01:00";
             calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));

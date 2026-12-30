@@ -9,9 +9,7 @@
         MinWidth="780"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
-        Foreground="{DynamicResource TextBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI"
-        TextOptions.TextFormattingMode="Display">
+        Style="{StaticResource DesktopWindow}">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="192" />
@@ -26,7 +24,7 @@
                         <Border Width="28" Height="28" CornerRadius="8" Background="#172331">
                             <Path x:Name="BrandBolt" Width="16" Height="20" Stretch="Uniform" Fill="#3DDC97" />
                         </Border>
-                        <TextBlock x:Name="BrandCaption" Text="WattLedger" Style="{StaticResource TitleText}" FontSize="17"
+                        <TextBlock x:Name="BrandCaption" Text="WattLedger" Style="{StaticResource TitleText}" FontSize="16"
                                    Margin="9,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
                     <Button x:Name="OverviewButton" Style="{StaticResource SidebarAction}"
@@ -89,7 +87,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border Style="{StaticResource Card}" Padding="24,20">
+                    <Border Style="{StaticResource Card}" Padding="18,16">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1.45*" />
@@ -102,7 +100,7 @@
                                         <local:BatteryGlyph x:Name="BatteryMark" Width="68" Height="36" VerticalAlignment="Center"
                                                             AutomationProperties.Name="{local:Translate Text=&quot;Battery level&quot;}" />
                                         <TextBlock Text="{Binding BatteryText}" Style="{StaticResource MetricValue}"
-                                                   FontSize="42" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                                   FontSize="36" Margin="12,0,0,0" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Viewbox>
                                 <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
@@ -131,7 +129,7 @@
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <Border Grid.Row="1" Margin="0,18,0,0" Padding="20,14">
+                    <Border Grid.Row="1" Margin="0,16,0,0" Padding="18,14">
                         <Border.Style>
                             <Style TargetType="Border" BasedOn="{StaticResource Card}">
                                 <Setter Property="Visibility" Value="Collapsed" />
@@ -149,7 +147,7 @@
                                        VerticalAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" />
                         </DockPanel>
                     </Border>
-                    <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,18,0,0">
+                    <Border Grid.Row="2" Style="{StaticResource Card}" Margin="0,16,0,0">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
@@ -158,21 +156,29 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                                    <ComboBox x:Name="ChartModeSelector" Width="126" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    <ComboBox x:Name="ChartModeSelector" Width="134" Margin="0,0,8,0" VerticalAlignment="Center"
                                               SelectedValuePath="Tag" SelectionChanged="ChartModeSelector_SelectionChanged"
                                               AutomationProperties.Name="{local:Translate Text=&quot;Chart interaction mode&quot;}"
                                               ToolTip="{local:Translate Text=&quot;Drag to pan · Select points to measure · wheel to zoom · horizontal scroll / arrow keys to pan&quot;}">
                                         <ComboBoxItem Tag="Pan" Content="{local:Translate Text=Pan}" />
                                         <ComboBoxItem Tag="Select" Content="{local:Translate Text=&quot;Select points&quot;}" />
                                     </ComboBox>
-                                    <Button Content="−" Padding="10,5" ToolTip="{local:Translate Text=&quot;Zoom out&quot;}" Click="ZoomOut_Click"
-                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom out&quot;}" />
-                                    <Button Content="+" Padding="10,5" ToolTip="{local:Translate Text=&quot;Zoom in&quot;}" Click="ZoomIn_Click"
-                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom in&quot;}" />
-                                    <Button x:Name="FollowButton" Content="{local:Translate Text=&quot;Follow live&quot;}" Padding="10,5" Click="FollowLive_Click" />
-                                    <Button Content="•••" Padding="10,5" Margin="0" Click="OpenMenu_Click"
+                                    <Button Padding="0" Width="32" ToolTip="{local:Translate Text=&quot;Zoom out&quot;}" Click="ZoomOut_Click"
+                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom out&quot;}">
+                                        <Path Data="M1,7 L13,7" Width="14" Height="14" Stroke="{DynamicResource TextBrush}"
+                                              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    </Button>
+                                    <Button Padding="0" Width="32" ToolTip="{local:Translate Text=&quot;Zoom in&quot;}" Click="ZoomIn_Click"
+                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom in&quot;}">
+                                        <Path Data="M1,7 L13,7 M7,1 L7,13" Width="14" Height="14" Stroke="{DynamicResource TextBrush}"
+                                              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                    </Button>
+                                    <Button x:Name="FollowButton" Content="{local:Translate Text=&quot;Follow live&quot;}" Padding="10,4" Click="FollowLive_Click" />
+                                    <Button Width="32" Padding="0" Margin="0" Click="OpenMenu_Click"
                                             ToolTip="{local:Translate Text=&quot;Chart actions&quot;}"
                                             AutomationProperties.Name="{local:Translate Text=&quot;Chart actions&quot;}">
+                                        <Path Fill="{DynamicResource TextBrush}" Data="M1,2 A1.5,1.5 0 1,0 4,2 A1.5,1.5 0 1,0 1,2
+                                              M7,2 A1.5,1.5 0 1,0 10,2 A1.5,1.5 0 1,0 7,2 M13,2 A1.5,1.5 0 1,0 16,2 A1.5,1.5 0 1,0 13,2" />
                                         <Button.ContextMenu>
                                             <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">
                                                 <MenuItem x:Name="EarlierMenuItem" Header="{local:Translate Text=&quot;← Earlier&quot;}" InputGestureText="←" Click="Earlier_Click" />
@@ -218,14 +224,27 @@
                                 <Expander Header="{local:Translate Text=&quot;Selection analysis&quot;}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
                                     <StackPanel Margin="0,6,0,0">
                                         <TextBlock Text="{local:Translate Text=&quot;Choose Select points and drag, or enter two times to calculate a range.&quot;}"
-                                                   Style="{StaticResource SubtleText}" Margin="0,0,0,6" />
+                                                   Style="{StaticResource SubtleText}" Margin="0,0,0,10" />
                                         <WrapPanel>
-                                            <TextBlock Text="{local:Translate Text=&quot;From&quot;}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBox x:Name="SelectionStart" Width="85" Padding="6,4" Margin="0,0,12,0" ToolTip="{local:Translate Text=&quot;Selection start: HH:mm:ss&quot;}" AutomationProperties.Name="{local:Translate Text=&quot;Selection start time&quot;}" />
-                                            <TextBlock Text="{local:Translate Text=&quot;To&quot;}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                            <TextBox x:Name="SelectionEnd" Width="85" Padding="6,4" Margin="0,0,12,0" ToolTip="{local:Translate Text=&quot;Selection end: HH:mm:ss&quot;}" AutomationProperties.Name="{local:Translate Text=&quot;Selection end time&quot;}" />
-                                            <Button Content="{local:Translate Text=&quot;Calculate&quot;}" Click="CalculateSelection_Click" />
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                                <Label Content="{local:Translate Text=From}" Target="{Binding ElementName=SelectionStart}"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" Padding="0,0,6,0" />
+                                                <TextBox x:Name="SelectionStart" Style="{StaticResource TimeField}"
+                                                         ToolTip="{local:Translate Text=&quot;Selection start: HH:mm:ss&quot;}"
+                                                         AutomationProperties.Name="{local:Translate Text=&quot;Selection start time&quot;}" />
+                                            </StackPanel>
+                                            <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
+                                                <Label Content="{local:Translate Text=To}" Target="{Binding ElementName=SelectionEnd}"
+                                                       VerticalAlignment="Center" Foreground="{DynamicResource TextBrush}" Padding="0,0,6,0" />
+                                                <TextBox x:Name="SelectionEnd" Style="{StaticResource TimeField}"
+                                                         ToolTip="{local:Translate Text=&quot;Selection end: HH:mm:ss&quot;}"
+                                                         AutomationProperties.Name="{local:Translate Text=&quot;Selection end time&quot;}" />
+                                            </StackPanel>
+                                            <Button Content="{local:Translate Text=Calculate}" Click="CalculateSelection_Click" />
                                         </WrapPanel>
+                                        <TextBlock x:Name="SelectionValidation" Style="{StaticResource SubtleText}"
+                                                   Foreground="{DynamicResource RedBrush}" Margin="0,6,0,0" Visibility="Collapsed"
+                                                   AutomationProperties.LiveSetting="Polite" />
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>
@@ -241,7 +260,7 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,10">
-                        <CheckBox DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="{DynamicResource TextBrush}"
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource GroupCheckBox}" Margin="16,0,0,0"
                                   VerticalAlignment="Center" Content="{local:Translate Text=&quot;Group by category&quot;}"
                                   IsChecked="{Binding GroupByCategory}" />
                         <StackPanel>
@@ -427,13 +446,13 @@
                               Margin="0,8,0,0"
                               ItemsSource="{Binding Sessions}">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;START&quot;}" Binding="{Binding Start}" Width="76" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;END&quot;}" Binding="{Binding End}" Width="76" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;STATE&quot;}" Binding="{Binding State}" Width="*" MinWidth="126" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;DURATION&quot;}" Binding="{Binding Duration}" Width="92" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;BATTERY&quot;}" Binding="{Binding Battery}" Width="106" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;ENERGY&quot;}" Binding="{Binding Energy}" Width="88" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;AVG W&quot;}" Binding="{Binding Average}" Width="76" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;Start&quot;}" Binding="{Binding Start}" Width="76" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;End&quot;}" Binding="{Binding End}" Width="76" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;State&quot;}" Binding="{Binding State}" Width="*" MinWidth="134" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;Duration&quot;}" Binding="{Binding Duration}" Width="92" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;Battery&quot;}" Binding="{Binding Battery}" Width="106" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;Energy&quot;}" Binding="{Binding Energy}" Width="88" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;Avg W&quot;}" Binding="{Binding Average}" Width="76" />
                         </DataGrid.Columns>
                     </DataGrid>
                     <TextBlock Grid.Row="3" Text="{local:Translate Text=&quot;No sessions recorded today&quot;}"
@@ -454,7 +473,7 @@
             <ScrollViewer Grid.Row="1" x:Name="SettingsPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel MaxWidth="660">
                     <TextBlock Text="{local:Translate Text=Appearance}" Style="{StaticResource SectionTitle}" Margin="4,0,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="20,14">
+                    <Border Style="{StaticResource Card}" Padding="18,14">
                         <StackPanel>
                             <DockPanel>
                                 <ComboBox x:Name="ThemeSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
@@ -474,7 +493,7 @@
                     </Border>
 
                     <TextBlock Text="{local:Translate Text=Startup}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="20,14">
+                    <Border Style="{StaticResource Card}" Padding="18,14">
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                                 <CheckBox x:Name="LoginSwitch" Click="LoginSwitch_Click" Style="{StaticResource PreferenceSwitch}"
@@ -492,7 +511,7 @@
                     </Border>
 
                     <TextBlock Text="{local:Translate Text=Notifications}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="20,14">
+                    <Border Style="{StaticResource Card}" Padding="18,14">
                         <DockPanel>
                             <CheckBox x:Name="StandbyAlerts" DockPanel.Dock="Right" Click="StandbyAlerts_Click"
                                       Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
@@ -506,7 +525,7 @@
                     </Border>
 
                     <TextBlock Text="{local:Translate Text=Privacy}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="20,14">
+                    <Border Style="{StaticResource Card}" Padding="18,14">
                         <DockPanel>
                             <CheckBox x:Name="RecordAppUsage" DockPanel.Dock="Right" Click="RecordAppUsage_Click"
                                       Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"

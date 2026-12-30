@@ -13,25 +13,25 @@ namespace WattLedger.Linux;
 internal sealed class PreviewWindow : Window
 {
     internal bool DismissOnDeactivate { get; set; }
-    private readonly TextBlock _state = Label(12, "MutedBrush", true);
-    private readonly TextBlock _battery = Label(42, "TextBrush", true);
+    private readonly TextBlock _state = Label(13, "MutedBrush", true);
+    private readonly TextBlock _battery = Label(36, "TextBrush", true);
     private readonly TextBlock _powerLabel = Label(13, "MutedBrush");
-    private readonly TextBlock _power = Label(13, "TextBrush", true);
+    private readonly TextBlock _power = Label(14, "TextBrush", true);
     private readonly TextBlock _estimateLabel = Label(13, "MutedBrush");
-    private readonly TextBlock _estimate = Label(13, "TextBrush", true);
-    private readonly TextBlock _updated = Label(12, "MutedBrush");
+    private readonly TextBlock _estimate = Label(14, "TextBrush", true);
+    private readonly TextBlock _updated = Label(13, "MutedBrush");
     private readonly BatteryGlyph _gauge = new() { Width = 68, Height = 36, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _open = new()
     {
         IsDefault = true,
         Height = 36,
-        CornerRadius = new CornerRadius(10),
+        CornerRadius = new CornerRadius(7),
         HorizontalAlignment = HorizontalAlignment.Stretch,
         HorizontalContentAlignment = HorizontalAlignment.Center,
         VerticalContentAlignment = VerticalAlignment.Center,
         Background = ThemeResources.Brush("AccentButtonBrush"),
         Foreground = Brushes.White,
-        FontSize = 13,
+        FontSize = 14,
         FontWeight = FontWeight.SemiBold,
         BorderThickness = new Thickness(0)
     };
@@ -60,6 +60,7 @@ internal sealed class PreviewWindow : Window
 
     public PreviewWindow(Action showDashboard)
     {
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
         Width = 360;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;

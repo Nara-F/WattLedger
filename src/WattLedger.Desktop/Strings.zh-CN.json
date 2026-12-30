@@ -296,5 +296,11 @@
   "Wake timer": "唤醒定时器",
   "Lid opened": "打开上盖",
   "Keyboard": "键盘",
-  "Mouse": "鼠标"
+  "Mouse": "鼠标",
+  "Start": "开始",
+  "End": "结束",
+  "State": "状态",
+  "Duration": "时长",
+  "Energy": "能量",
+  "Avg W": "平均功率"
 }

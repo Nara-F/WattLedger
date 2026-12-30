@@ -25,7 +25,9 @@ WattLedger 记录电池实际输出了多少能量，将活跃使用与睡眠分
 
 ![Linux 桌面端的待机耗电分析和用电记录（合成数据）](docs/standby.png)
 
-[概览](docs/desktop-overview.png) · [每日汇总](docs/history.png) · 均为合成演示数据
+[概览](docs/desktop-overview.png) · [Windows 用电记录](docs/history.png) · 均为合成演示数据
+
+展开「选区分析」，输入 HH:mm 或 HH:mm:ss 格式的时间，按回车计算。两个桌面端均内置[离线字体](src/WattLedger.Desktop/Fonts/README.md)。Windows 遵循系统动画设置。Linux 启动时读取 GNOME 动画偏好，也可在启动前设置 `WATTLEDGER_REDUCE_MOTION=1` 关闭新增的过渡效果。
 
 ## 为什么还要另一个电池工具？
 

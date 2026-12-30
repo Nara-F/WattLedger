@@ -7,6 +7,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Data.Converters;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -28,7 +29,7 @@ internal sealed partial class MainWindow : Window
     private readonly DashboardDataLoader _dataLoader;
     private readonly TextBlock _power = ValueText("—", 28, "GreenBrush");
     private readonly TextBlock _powerDetail = DetailText("Waiting for the first sample");
-    private readonly TextBlock _battery = ValueText("—", 42, "TextBrush");
+    private readonly TextBlock _battery = ValueText("—", 36, "TextBrush");
     private readonly TextBlock _batteryDetail = DetailText("Battery state unavailable");
     private readonly TextBlock _remaining = ValueText("—", 14, "TextBrush");
     private readonly TextBlock _remainingDetail = DetailText("Estimated from recent samples");
@@ -59,8 +60,16 @@ internal sealed partial class MainWindow : Window
     private readonly TextBlock _chartNavigationHint = DetailText("Pan mode: drag left/right to explore today's data.");
     private readonly TextBlock _chartRange = DetailText("Waiting for samples");
     private readonly TextBlock _selectionSummary = DetailText("Choose Select and drag across the chart, or enter two times to calculate a range.");
-    private readonly TextBox _selectionStart = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
-    private readonly TextBox _selectionEnd = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
+    private readonly TextBlock _selectionValidation = new()
+    {
+        Name = "SelectionValidation",
+        FontSize = 13,
+        Foreground = Brush("RedBrush"),
+        TextWrapping = TextWrapping.Wrap,
+        IsVisible = false
+    };
+    private readonly TextBox _selectionStart = new() { Name = "SelectionStart" };
+    private readonly TextBox _selectionEnd = new() { Name = "SelectionEnd" };
     private readonly TrayIcon _trayIcon;
     private NativeMenuItem? _trayStatus;
     private PreviewWindow? _preview;
@@ -108,6 +117,7 @@ internal sealed partial class MainWindow : Window
         UpdateStartup();
         Activated += (_, _) => UpdateStartup();
         Title = "WattLedger";
+        TextOptions.SetTextRenderingMode(this, TextRenderingMode.Antialias);
         _platformStatus.IsVisible = false;
         Background = Brush("WindowBackgroundBrush");
         Width = 1120;
@@ -117,6 +127,7 @@ internal sealed partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = LedgerIcon.CreateWindowIcon();
         Content = CreateContent();
+        if (Application.Current is App) _ = ConfigureMotionAsync();
         _trayIcon = CreateTrayIcon();
 
         _service.StatusUpdated += OnStatusUpdated;
@@ -130,7 +141,11 @@ internal sealed partial class MainWindow : Window
         _trayHostDetector.AvailabilityChanged += OnTrayHostAvailabilityChanged;
         AppText.LanguageChanged += OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged += OnThemeChanged;
-        _chart.SelectionChanged += (_, _) => UpdateSelectionSummary();
+        _chart.SelectionChanged += (_, _) =>
+        {
+            ClearValidation();
+            UpdateSelectionSummary();
+        };
         _chart.ViewChanged += (_, _) => UpdateChartRange();
         PropertyChanged += (_, args) =>
         {
@@ -202,6 +217,7 @@ internal sealed partial class MainWindow : Window
             UpdateTrayTooltip(null);
         }
         else if (_latestStatus is not null) ApplyStatus(_latestStatus);
+        ClearValidation();
         _chart.RefreshLanguage();
         UpdateChartRange();
         UpdateSelectionSummary();
@@ -209,9 +225,7 @@ internal sealed partial class MainWindow : Window
 
     private Control CreateChartPanel()
     {
-        var heading = PanelHeading("Power & battery · today");
-        heading.FontSize = 15;
-        heading.Foreground = Brush("TextBrush");
+        var heading = ValueText("Power & battery · today", 16, "TextBrush");
         heading.VerticalAlignment = VerticalAlignment.Center;
         var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18 };
         legend.Children.Add(LegendItem("Power (W)", "ChartPowerBrush"));
@@ -222,13 +236,10 @@ internal sealed partial class MainWindow : Window
         {
             Name = "ChartModeSelector",
             ItemsSource = Enum.GetValues<ChartInteractionMode>(),
-            ItemTemplate = new FuncDataTemplate<ChartInteractionMode>((mode, _) => DetailText(mode.ToString())),
+            ItemTemplate = new FuncDataTemplate<ChartInteractionMode>((mode, _) => ChoiceText(mode.ToString())),
             SelectedItem = _chart.InteractionMode,
-            MinWidth = 118,
-            Background = Brush("ButtonBrush"),
-            BorderThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(8),
-            Margin = new Thickness(0, 0, 8, 8)
+            MinWidth = 112,
+            Margin = new Thickness(0, 0, 8, 0)
         };
         _chartModeSelector.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Chart interaction mode"));
         _chartModeSelector.SelectionChanged += (_, _) =>
@@ -246,29 +257,36 @@ internal sealed partial class MainWindow : Window
         var zoomIn = ActionButton("+", () => _chart.Zoom(.5));
         zoomIn.Bind(ToolTip.TipProperty, Localized("Zoom +"));
         zoomIn.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Zoom +"));
+        zoomIn.Width = zoomOut.Width = 32;
+        zoomIn.Padding = zoomOut.Padding = new Thickness(0);
+        zoomIn.FontSize = zoomOut.FontSize = 18;
         tools.Children.Add(_chartModeSelector);
         tools.Children.Add(zoomOut);
         tools.Children.Add(zoomIn);
         tools.Children.Add(_followLiveButton);
-        tools.Children.Add(ActionMenu("Chart actions",
+        var actions = ActionMenu("Chart actions",
             _earlierMenuItem,
             _laterMenuItem,
             new Separator(),
             ActionMenuItem("Fit today", _chart.ResetView),
             ActionMenuItem("Fit selection", _chart.ZoomToSelection),
-            ActionMenuItem("Clear selection", _chart.ClearSelection)));
-        var selection = new WrapPanel { Orientation = Orientation.Horizontal };
-        selection.Children.Add(new TextBlock { [!TextBlock.TextProperty] = Localized("From"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 8), FontSize = 11 });
-        _selectionStart.Name = "SelectionStart";
-        _selectionStart.Margin = new Thickness(0, 0, 8, 8);
-        _selectionStart.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Selection start time"));
-        selection.Children.Add(_selectionStart);
-        selection.Children.Add(new TextBlock { [!TextBlock.TextProperty] = Localized("to"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 8), FontSize = 11 });
-        _selectionEnd.Name = "SelectionEnd";
-        _selectionEnd.Margin = new Thickness(0, 0, 8, 8);
-        _selectionEnd.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Selection end time"));
-        selection.Children.Add(_selectionEnd);
-        selection.Children.Add(ActionButton("Calculate", SelectEnteredRange));
+            ActionMenuItem("Clear selection", _chart.ClearSelection));
+        actions.Margin = new Thickness(0);
+        actions.Width = 36;
+        actions.Padding = new Thickness(0);
+        tools.Children.Add(actions);
+        var selection = new WrapPanel
+        {
+            Children =
+            {
+                TimeField("From", "Selection start time", _selectionStart),
+                TimeField("To", "Selection end time", _selectionEnd),
+                ActionButton("Calculate", SelectEnteredRange)
+            }
+        };
+        _chart.Bind(ToolTip.TipProperty, Localized("Horizontal scroll: pan · Vertical / Ctrl+wheel: zoom · Shift/middle drag: pan · Double-click / Home: fit today · End: follow live"));
+        _selectionSummary.Bind(ToolTip.TipProperty, Localized("Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration."));
+        Avalonia.Automation.AutomationProperties.SetLiveSetting(_selectionValidation, Avalonia.Automation.AutomationLiveSetting.Polite);
         _selectionSummary.Name = "SelectionSummary";
         _selectionSummary.IsVisible = false;
         Grid.SetColumn(tools, 1);
@@ -305,16 +323,51 @@ internal sealed partial class MainWindow : Window
                         Spacing = 6,
                         Children =
                         {
-                            selection,
                             DetailText("Choose Select and drag across the chart, or enter two times to calculate a range."),
-                            DetailText("Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration."),
-                            _chartNavigationHint,
-                            DetailText("Horizontal scroll: pan · Vertical / Ctrl+wheel: zoom · Shift/middle drag: pan · Double-click / Home: fit today · End: follow live")
+                            selection,
+                            _selectionValidation
                         }
                     }
                 }
             }
         });
+    }
+
+    private StackPanel TimeField(string label, string name, TextBox field)
+    {
+        field.Classes.Add("time");
+        field.PlaceholderText = "HH:mm:ss";
+        field.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized(name));
+        field.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            SelectEnteredRange();
+            e.Handled = true;
+        };
+        field.TextChanging += (_, _) => ClearValidation();
+        return new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
+            Margin = new Thickness(0, 0, 16, 0),
+            Children =
+            {
+                new TextBlock
+                {
+                    [!TextBlock.TextProperty] = Localized(label),
+                    FontSize = 14,
+                    VerticalAlignment = VerticalAlignment.Center
+                },
+                field
+            }
+        };
+    }
+
+    private void ClearValidation()
+    {
+        _selectionValidation.IsVisible = false;
+        _selectionStart.Classes.Remove("invalid");
+        _selectionEnd.Classes.Remove("invalid");
     }
 
     private void UpdateChartRange()
@@ -346,7 +399,8 @@ internal sealed partial class MainWindow : Window
         _selectionSummary.IsVisible = stats is not null;
         if (stats is null)
         {
-            _selectionStart.Text = _selectionEnd.Text = AppText.Get("");
+            if (!_selectionStart.IsFocused && !_selectionEnd.IsFocused)
+                _selectionStart.Text = _selectionEnd.Text = "";
             _selectionSummary.Text = AppText.Get("Choose Select and drag across the chart, or enter two times to calculate a range.");
             return;
         }
@@ -365,12 +419,16 @@ internal sealed partial class MainWindow : Window
 
     private void SelectEnteredRange()
     {
-        _selectionSummary.IsVisible = true;
+        ClearValidation();
         string[] formats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];
-        if (!TimeOnly.TryParseExact(_selectionStart.Text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) ||
-            !TimeOnly.TryParseExact(_selectionEnd.Text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || end <= start)
+        var startOk = TimeOnly.TryParseExact(_selectionStart.Text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var start);
+        var endOk = TimeOnly.TryParseExact(_selectionEnd.Text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var end);
+        if (!startOk || !endOk || end <= start)
         {
-            _selectionSummary.Text = AppText.Get("Enter two times as HH:mm or HH:mm:ss, with the end after the start. Both times must stay within the same day; ranges crossing midnight are not supported.");
+            if (!startOk) _selectionStart.Classes.Add("invalid");
+            if (!endOk || (startOk && end <= start)) _selectionEnd.Classes.Add("invalid");
+            _selectionValidation.Text = AppText.Get("Enter two times as HH:mm or HH:mm:ss, with the end after the start. Both times must stay within the same day; ranges crossing midnight are not supported.");
+            _selectionValidation.IsVisible = true;
             return;
         }
         var date = _chart.Samples.Count > 0 ? DateOnly.FromDateTime(_chart.Samples[0].Timestamp.LocalDateTime) : DateOnly.FromDateTime(DateTime.Today);
@@ -378,7 +436,8 @@ internal sealed partial class MainWindow : Window
         var to = new DateTimeOffset(date.ToDateTime(end, DateTimeKind.Local));
         if (_chart.Samples.Count == 0 || to < _chart.Samples[0].Timestamp || from > _chart.Samples[^1].Timestamp)
         {
-            _selectionSummary.Text = AppText.Get("Choose a range that overlaps today's recorded samples.");
+            _selectionValidation.Text = AppText.Get("Choose a range that overlaps today's recorded samples.");
+            _selectionValidation.IsVisible = true;
             return;
         }
         _chart.SelectRange(from, to);
@@ -396,7 +455,7 @@ internal sealed partial class MainWindow : Window
             Stroke = Brush(color),
             StrokeThickness = 2
         });
-        row.Children.Add(new TextBlock { [!TextBlock.TextProperty] = Localized(label), FontSize = 11, Foreground = Brush("MutedBrush") });
+        row.Children.Add(new TextBlock { [!TextBlock.TextProperty] = Localized(label), FontSize = 13, Foreground = Brush("MutedBrush") });
         return row;
     }
 
@@ -404,8 +463,8 @@ internal sealed partial class MainWindow : Window
     {
         Background = Brush("CardBrush"),
         BorderBrush = Brush("BorderBrush"),
-        CornerRadius = new CornerRadius(16),
-        Padding = new Thickness(20),
+        CornerRadius = new CornerRadius(12),
+        Padding = new Thickness(18),
         Child = child
     };
 
@@ -413,7 +472,8 @@ internal sealed partial class MainWindow : Window
     {
         var panel = new StackPanel { Spacing = 10 };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        header.Children.Add(ValueText("TODAY’S LEDGER", 15, "TextBrush"));
+        header.Children.Add(ValueText("Today's ledger", 16, "TextBrush"));
+        _sampleCount.VerticalAlignment = VerticalAlignment.Center;
         _sampleCount.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(_sampleCount, 1);
         header.Children.Add(_sampleCount);
@@ -437,9 +497,7 @@ internal sealed partial class MainWindow : Window
     {
         var panel = new StackPanel { Spacing = 10 };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var heading = PanelHeading("Apps today");
-        heading.FontSize = 15;
-        heading.Foreground = Brush("TextBrush");
+        var heading = ValueText("Apps today", 16, "TextBrush");
         _groupApps.Bind(ContentControl.ContentProperty, Localized("Group by category"));
         _groupApps.IsCheckedChanged += (_, _) =>
         {
@@ -466,12 +524,12 @@ internal sealed partial class MainWindow : Window
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("1.5*,1.7*,1.7*"),
-            Margin = new Thickness(12, 0, 12, 5)
+            Margin = new Thickness(0, 0, 0, 5)
         };
         string[] headings = ["App / category", "CPU time · share", "Est. energy"];
         for (var index = 0; index < headings.Length; index++)
         {
-            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 11, Foreground = Brush("MutedBrush") };
+            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 13, Foreground = Brush("MutedBrush") };
             Grid.SetColumn(label, index);
             grid.Children.Add(label);
         }
@@ -498,9 +556,9 @@ internal sealed partial class MainWindow : Window
         var selector = _themeSelector = new ComboBox
         {
             ItemsSource = Enum.GetValues<ThemeMode>(),
-            ItemTemplate = new FuncDataTemplate<ThemeMode>((mode, _) => DetailText(mode.ToString())),
+            ItemTemplate = new FuncDataTemplate<ThemeMode>((mode, _) => ChoiceText(mode.ToString())),
             SelectedItem = (Application.Current as App)?.CurrentThemeMode ?? ThemeMode.System,
-            Width = 164,
+            Width = 180,
             Margin = new Thickness(0)
         };
         selector.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Color theme"));
@@ -524,10 +582,10 @@ internal sealed partial class MainWindow : Window
         {
             ItemsSource = Enum.GetValues<AppLanguage>(),
             SelectedItem = AppText.CurrentLanguage,
-            Width = 164,
+            Width = 180,
             Margin = new Thickness(0),
             ItemTemplate = new FuncDataTemplate<AppLanguage>((language, _) =>
-                DetailText(language == AppLanguage.System ? "System" : language == AppLanguage.English ? "English" : "简体中文"))
+                ChoiceText(language == AppLanguage.System ? "System" : language == AppLanguage.English ? "English" : "简体中文"))
         };
         selector.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Language"));
         selector.SelectionChanged += (_, _) =>
@@ -549,12 +607,12 @@ internal sealed partial class MainWindow : Window
         Converter = new FuncValueConverter<int, string>(_ => AppText.Get(text))
     };
 
-    private static TextBlock PanelHeading(string value) => new()
+    private static TextBlock ChoiceText(string value) => new()
     {
         [!TextBlock.TextProperty] = Localized(value),
-        FontSize = 10,
-        FontWeight = FontWeight.SemiBold,
-        Foreground = Brush("MutedBrush")
+        Foreground = Brush("TextBrush"),
+        FontSize = 14,
+        VerticalAlignment = VerticalAlignment.Center
     };
 
     private static MenuItem ActionMenuItem(string text, Action action)
@@ -580,15 +638,9 @@ internal sealed partial class MainWindow : Window
         var button = new Button
         {
             [!Button.ContentProperty] = Localized(text),
-            Margin = new Thickness(0, 0, 8, 8),
-            Padding = new Thickness(12, 7),
-            FontSize = 12,
-            CornerRadius = new CornerRadius(9),
-            Background = Brush("ButtonBrush"),
-            Foreground = Brush("TextBrush"),
-            BorderBrush = Brush("BorderBrush"),
-            BorderThickness = new Thickness(1)
+            Margin = new Thickness(0, 0, 8, 0)
         };
+        button.Classes.Add("command");
         if (action is not null) button.Click += (_, _) => action();
         return button;
     }
@@ -682,6 +734,12 @@ internal sealed partial class MainWindow : Window
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(exit);
         return menu;
+    }
+
+    private async Task ConfigureMotionAsync()
+    {
+        if (await DesktopMotion.IsEnabledAsync() && !_disposed)
+            Classes.Add("motion");
     }
 
     private async void OnOpened(object? sender, EventArgs args)
@@ -1008,7 +1066,7 @@ internal sealed partial class MainWindow : Window
             {
                 [!TextBlock.TextProperty] = Localized("Ledger entries appear as battery and charging sessions are recorded."),
                 Foreground = Brush("MutedBrush"),
-                FontSize = 11,
+                FontSize = 13,
                 Margin = new Thickness(12, 10)
             });
         }
@@ -1039,7 +1097,7 @@ internal sealed partial class MainWindow : Window
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("1.5*,1.7*,1.7*"),
-            Margin = new Thickness(12, 8, 12, 8)
+            Margin = new Thickness(0, 9)
         };
         var fields = new[]
         {
@@ -1096,13 +1154,13 @@ internal sealed partial class MainWindow : Window
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("1.15*,1.15*,1.1*,1.1*,1*,1*,.8*"),
-            Margin = new Thickness(12, 0, 12, 5)
+            ColumnDefinitions = new ColumnDefinitions("1*,1*,1.33*,1*,1.25*,1.08*,.95*"),
+            Margin = new Thickness(0, 0, 0, 5)
         };
-        string[] headings = ["START", "END", "STATE", "DURATION", "BATTERY", "ENERGY", "AVG W"];
+        string[] headings = ["Start", "End", "State", "Duration", "Battery", "Energy", "Avg W"];
         for (var index = 0; index < headings.Length; index++)
         {
-            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 11, Foreground = Brush("MutedBrush") };
+            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 13, Foreground = Brush("MutedBrush") };
             Grid.SetColumn(label, index);
             grid.Children.Add(label);
         }
@@ -1113,8 +1171,8 @@ internal sealed partial class MainWindow : Window
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("1.15*,1.15*,1.1*,1.1*,1*,1*,.8*"),
-            Margin = new Thickness(12, 8, 12, 8)
+            ColumnDefinitions = new ColumnDefinitions("1*,1*,1.33*,1*,1.25*,1.08*,.95*"),
+            Margin = new Thickness(0, 9)
         };
         var fields = new[]
         {
@@ -1128,7 +1186,15 @@ internal sealed partial class MainWindow : Window
         };
         for (var index = 0; index < fields.Length; index++)
         {
-            var text = new TextBlock { Text = fields[index], FontSize = 12, Foreground = Brush("TextBrush") };
+            var text = new TextBlock
+            {
+                Text = fields[index],
+                FontSize = 13,
+                Margin = new Thickness(0, 0, 5, 0),
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = Brush("TextBrush")
+            };
             Grid.SetColumn(text, index);
             grid.Children.Add(text);
         }
@@ -1281,7 +1347,7 @@ internal sealed partial class MainWindow : Window
     private static TextBlock DetailText(string value) => new()
     {
         [!TextBlock.TextProperty] = Localized(value),
-        FontSize = 12,
+        FontSize = 13,
         Foreground = Brush("MutedBrush"),
         TextWrapping = TextWrapping.Wrap
     };

@@ -6,6 +6,12 @@ All notable changes to WattLedger are documented here. The format is based on [K
 
 ## [0.4.0]
 
+### Changed
+
+- Both desktops use matching time fields, keyboard focus cues, dropdowns, settings controls, tables and preview typography. Enter a time range and press Enter to calculate. Invalid ranges show a nearby explanation.
+- Embedded Inter and Noto Sans SC subsets keep dashboard numbers aligned and Chinese labels readable offline. Page and disclosure transitions are brief and leave live readings stable.
+- New stable version tags matching the project version publish the tested Windows and Linux downloads automatically with release notes and SHA-256 checksums.
+
 ### Added
 
 - Compare the most recent confirmed battery sleep with the median of three to seven earlier sleeps from the last 30 days. See the comparison on the Sessions page or run `wattledger standby --json`.

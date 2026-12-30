@@ -9,6 +9,7 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
@@ -69,6 +70,8 @@ public partial class MainWindow : Window
         ActionsButton.Tag = Geometry.Parse(DesktopGlyphs.Actions);
         SettingsButton.Tag = Geometry.Parse(DesktopGlyphs.Settings);
         _lastPage = OverviewButton;
+        AddHandler(Expander.ExpandedEvent, new RoutedEventHandler(DisclosureChanged));
+        AddHandler(Expander.CollapsedEvent, new RoutedEventHandler(DisclosureChanged));
         ShowPage(OverviewButton);
         BatteryMark.Update(null, false);
         _viewModel.BatteryUpdated += BatteryMark.Update;
@@ -278,6 +281,11 @@ public partial class MainWindow : Window
             ShowSettings(true);
             e.Handled = true;
         }
+        else if (e.Key == Key.Enter && (SelectionStart.IsKeyboardFocused || SelectionEnd.IsKeyboardFocused))
+        {
+            CalculateSelection_Click(this, e);
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape && SettingsPage.IsVisible)
         {
             ShowSettings(false);
@@ -303,14 +311,57 @@ public partial class MainWindow : Window
         PageHeading.SetBinding(TextBlock.TextProperty, new Binding(nameof(Button.Content)) { Source = selected });
         void ActivatePage(Button button, FrameworkElement content)
         {
-            Selector.SetIsSelected(button, button == selected);
-            content.Visibility = button == selected ? Visibility.Visible : Visibility.Collapsed;
+            var active = button == selected;
+            Selector.SetIsSelected(button, active);
+            var visibility = active ? Visibility.Visible : Visibility.Collapsed;
+            if (content.Visibility == visibility) return;
+            content.Visibility = visibility;
+            Reveal(content, active);
         }
         ActivatePage(OverviewButton, DashboardPage);
         ActivatePage(ApplicationsButton, ApplicationsPage);
         ActivatePage(SessionsButton, SessionsPage);
         ActivatePage(SettingsButton, SettingsPage);
         DoneButton.Visibility = SettingsPage.Visibility;
+    }
+
+    private bool MotionEnabled => IsLoaded && CanRefresh &&
+        SystemParameters.ClientAreaAnimation && SystemParameters.UIEffects &&
+        !SystemParameters.HighContrast && !SystemParameters.IsRemoteSession &&
+        RenderOptions.ProcessRenderMode != RenderMode.SoftwareOnly && RenderCapability.Tier > 0;
+
+    private static DoubleAnimation Transition(double from, double to, int milliseconds) =>
+        new(from, to, TimeSpan.FromMilliseconds(milliseconds))
+        {
+            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
+            FillBehavior = FillBehavior.Stop
+        };
+
+    // Visibility, focus and hit testing take effect immediately. Leaving cancels
+    // an unfinished fade so rapidly revisiting a page cannot stack animations.
+    private void Reveal(UIElement content, bool entering) =>
+        content.BeginAnimation(OpacityProperty, entering && MotionEnabled ? Transition(0.6, 1, 135) : null);
+
+    private void DisclosureChanged(object sender, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is Expander { Content: UIElement body } expander)
+            Reveal(body, expander.IsExpanded && expander.IsVisible);
+    }
+
+    private void SlideSwitch(CheckBox toggle)
+    {
+        if (!MotionEnabled || !toggle.IsVisible ||
+            toggle.Template.FindName("Thumb", toggle) is not FrameworkElement thumb ||
+            VisualTreeHelper.GetParent(thumb) is not Border track) return;
+
+        // The template has already selected the final alignment. Offset from
+        // that position, preserving any motion in progress on a quick reversal.
+        var travel = track.ActualWidth - track.Padding.Left - track.Padding.Right - thumb.ActualWidth;
+        if (travel <= 0) return;
+        var from = thumb.RenderTransform.Value.OffsetX + (toggle.IsChecked == true ? -travel : travel);
+        var slide = new TranslateTransform();
+        thumb.RenderTransform = slide;
+        slide.BeginAnimation(TranslateTransform.XProperty, Transition(from, 0, 120));
     }
 
     private void ShowSettings(bool open)
@@ -337,7 +388,9 @@ public partial class MainWindow : Window
         {
             StandbyAlerts.IsChecked = !enabled;
             MessageBox.Show(this, ex.Message, Get("Could not save notification preference"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
         }
+        SlideSwitch(StandbyAlerts);
     }
 
     private void RecordAppUsage_Click(object sender, RoutedEventArgs e)
@@ -353,7 +406,9 @@ public partial class MainWindow : Window
         {
             RecordAppUsage.IsChecked = !enabled;
             MessageBox.Show(this, ex.Message, Get("Could not save recording preference"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
         }
+        SlideSwitch(RecordAppUsage);
     }
 
     private void Hide_Click(object sender, RoutedEventArgs e) => Hide();
@@ -451,7 +506,12 @@ public partial class MainWindow : Window
         }
     }
 
-    private void LoginSwitch_Click(object sender, RoutedEventArgs e) => ChangeStartup(LoginSwitch.IsChecked == true);
+    private void LoginSwitch_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = LoginSwitch.IsChecked == true;
+        ChangeStartup(enabled);
+        if (LoginSwitch.IsChecked == enabled) SlideSwitch(LoginSwitch);
+    }
 
     private void Autostart_Click(object sender, RoutedEventArgs e) => ChangeStartup(true);
 
@@ -519,8 +579,14 @@ public partial class MainWindow : Window
     }
     private void UpdateSelectionSummary()
     {
-        SelectionSummary.Visibility = _selectionError is null && Chart.Selection is null ? Visibility.Collapsed : Visibility.Visible;
-        if (_selectionError is not null) { SelectionSummary.Text = Get(_selectionError); return; }
+        SelectionSummary.Visibility = _selectionError is null && Chart.Selection is not null ? Visibility.Visible : Visibility.Collapsed;
+        SelectionValidation.Visibility = _selectionError is null ? Visibility.Collapsed : Visibility.Visible;
+        if (_selectionError is not null)
+        {
+            SelectionValidation.Text = Get(_selectionError);
+            SelectionValidation.BringIntoView();
+            return;
+        }
         if (Chart.Selection is not { } stats)
         {
             SelectionStart.Text = SelectionEnd.Text = "";

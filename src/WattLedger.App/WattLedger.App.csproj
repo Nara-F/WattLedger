@@ -39,4 +39,10 @@
   <ItemGroup Condition="'$(PublishSingleFile)' == 'true' and '$(SelfContained)' == 'true'">
     <None Include="../../packaging/Install.cmd" Link="Install.cmd" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
+  <ItemGroup>
+    <Resource Include="../WattLedger.Desktop/Fonts/*.ttf" Link="Fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../WattLedger.Desktop/Fonts/*-OFL.txt" Link="Fonts/%(Filename)%(Extension)" />
+    <None Include="../WattLedger.Desktop/Fonts/*-OFL.txt" Link="Fonts/%(Filename)%(Extension)"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
 </Project>

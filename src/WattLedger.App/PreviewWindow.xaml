@@ -5,39 +5,12 @@
         Title="{local:Translate Text=&quot;Quick preview&quot;}" Width="360"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" SizeToContent="Height" WindowStartupLocation="CenterScreen"
-        Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True"
-        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13">
-    <Window.Resources>
-        <Style x:Key="PreviewButton" TargetType="Button">
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="10" x:Name="Face">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsDefault" Value="False">
-                                <Setter TargetName="Face" Property="CornerRadius" Value="13" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Face" Property="Opacity" Value="0.88" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Face" Property="Opacity" Value="0.72" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </Window.Resources>
-    <Border CornerRadius="18" Background="{DynamicResource CardBrush}"
-            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="20">
+        Style="{StaticResource DesktopWindow}">
+    <Border CornerRadius="12" Background="{DynamicResource CardBrush}"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="18">
         <StackPanel>
             <DockPanel>
-                <Button DockPanel.Dock="Right" Style="{StaticResource PreviewButton}"
-                        Background="{DynamicResource ButtonBrush}" Height="26" Width="26"
+                <Button DockPanel.Dock="Right" Width="32" Height="32" Margin="0" Padding="0"
                         Click="Dismiss" AutomationProperties.Name="{local:Translate Text=Close}"
                         ToolTip="{local:Translate Text=Close}">
                     <Path Data="M1,1 L11,11 M11,1 L1,11" Stroke="{DynamicResource MutedBrush}"
@@ -54,9 +27,9 @@
             <DockPanel Margin="0,16,0,16">
                 <local:BatteryGlyph x:Name="BatteryIcon" Width="68" Height="36" VerticalAlignment="Center"
                                     AutomationProperties.Name="{local:Translate Text=Battery}" />
-                <TextBlock Text="{Binding Battery}" FontSize="42" FontWeight="SemiBold" Margin="12,0,0,0" />
+                <TextBlock Text="{Binding Battery}" FontSize="36" FontWeight="SemiBold" Margin="12,0,0,0" />
                 <TextBlock Text="{Binding State}" TextAlignment="Right" TextWrapping="Wrap" Margin="8,0,0,0"
-                           FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"
+                           FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
                            Foreground="{DynamicResource MutedBrush}" />
             </DockPanel>
             <Border Height="1" Background="{DynamicResource BorderBrush}" />
@@ -70,9 +43,9 @@
                            Margin="8,0,0,0" FontWeight="SemiBold" />
             </DockPanel>
             <TextBlock Text="{Binding Updated}" Style="{StaticResource SubtleText}" Margin="0,14,0,16" MinHeight="16" />
-            <Button Content="{local:Translate Text=&quot;Open WattLedger&quot;}" Style="{StaticResource PreviewButton}"
-                    Background="{DynamicResource AccentButtonBrush}" Foreground="White"
-                    FontWeight="SemiBold" Height="36" IsDefault="True" Click="Open" />
+            <Button Content="{local:Translate Text=&quot;Open WattLedger&quot;}" Height="36" Margin="0"
+                    Background="{DynamicResource AccentButtonBrush}" BorderBrush="{DynamicResource AccentButtonBrush}"
+                    Foreground="White" FontWeight="SemiBold" IsDefault="True" Click="Open" />
         </StackPanel>
     </Border>
 </Window>

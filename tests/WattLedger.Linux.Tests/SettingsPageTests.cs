@@ -89,6 +89,13 @@ public sealed class SettingsPageTests
             });
             Dispatcher.UIThread.RunJobs();
             var chart = window.GetVisualDescendants().OfType<PowerChart>().Single();
+            var analysis = window.GetVisualDescendants().OfType<Expander>().Single(x => x.Name == "SelectionAnalysis");
+            analysis.IsExpanded = true;
+            window.UpdateLayout();
+            var fields = window.GetVisualDescendants().OfType<TextBox>().Where(x => x.Classes.Contains("time")).ToArray();
+            Assert.Equal(2, fields.Length);
+            Assert.All(fields, field => Assert.Equal(32, field.Bounds.Height));
+            Assert.Equal(fields[0].Bounds.Width, fields[1].Bounds.Width);
             Capture(window, "overview");
             window.Width = 800;
             window.UpdateLayout();
@@ -131,6 +138,14 @@ public sealed class SettingsPageTests
             Assert.True(preference.Load());
             Assert.Equal(AppLanguage.SimplifiedChinese, language.Load());
             Capture(window, "settings");
+            Assert.Null(recording.KnobTransitions);
+            window.Classes.Add("motion");
+            Assert.NotNull(recording.KnobTransitions);
+            Click("OverviewButton");
+            Click("OpenSettings");
+            window.Classes.Remove("motion");
+            Assert.Null(recording.KnobTransitions);
+            Assert.Equal(1, window.GetVisualDescendants().OfType<ScrollViewer>().Single(x => x.Name == "SettingsPage").Opacity);
             recording.IsChecked = false;
             Click("RecordAppUsage");
             Assert.False(preference.Load());

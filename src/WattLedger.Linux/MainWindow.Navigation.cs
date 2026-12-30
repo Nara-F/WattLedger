@@ -13,7 +13,7 @@ internal sealed partial class MainWindow
     private readonly ScrollViewer _applications = new() { IsVisible = false };
     private readonly ScrollViewer _sessions = new() { IsVisible = false };
     private readonly Dictionary<Page, Button> _navigation = [];
-    private readonly TextBlock _heading = ValueText("Overview", 26, "TextBrush");
+    private readonly TextBlock _heading = ValueText("Overview", 24, "TextBrush");
     private readonly BatteryGlyph _batteryMark = new() { Width = 68, Height = 36, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _done = new()
     {
@@ -22,7 +22,6 @@ internal sealed partial class MainWindow
         IsVisible = false,
         MinWidth = 76,
         HorizontalContentAlignment = HorizontalAlignment.Center,
-        CornerRadius = new CornerRadius(9),
         Margin = new Thickness(14, 0, 0, 0)
     };
     private readonly List<TextBlock> _sidebarLabels = [];
@@ -63,6 +62,7 @@ internal sealed partial class MainWindow
         };
         _settings.Content = CreateSettings();
         var pages = new Grid { Children = { _dashboard, _applications, _sessions, _settings } };
+        foreach (var page in pages.Children) page.Classes.Add("page");
         Grid.SetRow(pages, 1);
         var workspace = new Grid
         {
@@ -89,6 +89,7 @@ internal sealed partial class MainWindow
 
     private Control CreateHeader()
     {
+        _done.Classes.Add("command");
         _done.Click += (_, _) => ShowSettings(false);
         _heading.VerticalAlignment = VerticalAlignment.Center;
         _powerState.FontSize = 13;
@@ -150,7 +151,7 @@ internal sealed partial class MainWindow
                 new TextBlock
                 {
                     Text = "WattLedger",
-                    FontSize = 17,
+                    FontSize = 16,
                     FontWeight = FontWeight.SemiBold,
                     Foreground = Brush("TextBrush"),
                     VerticalAlignment = VerticalAlignment.Center
@@ -214,7 +215,7 @@ internal sealed partial class MainWindow
             Background = Brushes.Transparent,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Height = 40,
+            Height = 36,
             CornerRadius = new CornerRadius(9),
             Padding = new Thickness(12, 0),
             FontSize = 14,
@@ -291,7 +292,7 @@ internal sealed partial class MainWindow
                 Metric(2, "Today", _today, _todayDetail)
             }
         });
-        card.Padding = new Thickness(24, 20);
+        card.Padding = new Thickness(18, 16);
         return card;
     }
 }

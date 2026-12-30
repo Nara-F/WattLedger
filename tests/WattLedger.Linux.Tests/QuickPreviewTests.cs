@@ -75,7 +75,7 @@ public sealed class QuickPreviewTests
             Assert.Equal(68, gauge.Width);
             Assert.Equal(36, gauge.Height);
             var labels = preview.GetVisualDescendants().OfType<TextBlock>().ToArray();
-            Assert.Contains(labels, label => label.Text == "73%" && label.FontSize == 42);
+            Assert.Contains(labels, label => label.Text == "73%" && label.FontSize == 36);
             Assert.Contains(labels, label => label.Text == AppText.Get("Live power"));
             Assert.Contains(labels, label => label.Text == AppText.Get("Estimate"));
             var close = preview.GetVisualDescendants().OfType<Button>().Single(button => !button.IsDefault);
@@ -90,7 +90,7 @@ public sealed class QuickPreviewTests
             }
             preview.Refresh(QuickPreview.From(null));
             Assert.DoesNotContain(labels, label => label.Text == "73%");
-            Assert.Contains(labels, label => label.Text == "—" && label.FontSize == 42);
+            Assert.Contains(labels, label => label.Text == "—" && label.FontSize == 36);
             Assert.Contains(labels, label => label.Text == AppText.Get("Waiting for the first sample"));
             var open = preview.GetVisualDescendants().OfType<Button>().Single(button => button.IsDefault);
             Assert.Equal(36, open.Height);

@@ -11,7 +11,7 @@ namespace WattLedger.Linux;
 
 internal sealed partial class MainWindow
 {
-    private readonly TextBlock _sleepHeading = ValueText("", 15, "TextBrush");
+    private readonly TextBlock _sleepHeading = ValueText("", 16, "TextBrush");
     private readonly TextBlock _sleepDetails = DetailText("");
     private readonly TextBlock _insight = DetailText("");
     private readonly TextBlock _warningText = ValueText("", 14, "OrangeBrush");
@@ -21,7 +21,7 @@ internal sealed partial class MainWindow
         HorizontalAlignment = HorizontalAlignment.Stretch,
         IsVisible = false
     };
-    private readonly StackPanel _historyRows = new() { Spacing = 6, MinWidth = 620 };
+    private readonly StackPanel _historyRows = new() { MinWidth = 620 };
     private IReadOnlyList<HistoryRow>? _previousDays;
 
     private Control CreateHistoryPanel()
@@ -32,6 +32,7 @@ internal sealed partial class MainWindow
         panel.Children.Add(_sleepDetails);
         _insight.TextWrapping = _warningText.TextWrapping = TextWrapping.Wrap;
         panel.Children.Add(_insight);
+        _standbyWarning.Classes.Add("command");
         _standbyWarning.Content = _warningText;
         _standbyWarning.Click += (_, _) => Navigate(Page.Sessions);
         panel.Children.Add(new Expander
@@ -47,7 +48,7 @@ internal sealed partial class MainWindow
                 {
                     new ScrollViewer
                     {
-                        MaxHeight = 220,
+                        MaxHeight = 256,
                         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                         Content = _historyRows
@@ -117,12 +118,15 @@ internal sealed partial class MainWindow
 
     private static Grid HistoryGrid(bool header, params string[] cells)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("1.1*,1.1*,1*,1.1*,1*,1.7*") };
+        var grid = new Grid { MinHeight = 32, ColumnDefinitions = new ColumnDefinitions("1.1*,1.1*,1*,1.1*,1*,1.7*") };
         for (var i = 0; i < cells.Length; i++)
         {
             var cell = new TextBlock
             {
-                FontSize = 12,
+                FontSize = 13,
+                FontWeight = header ? FontWeight.SemiBold : FontWeight.Normal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 4, 6, 4),
                 Foreground = Brush(header ? "MutedBrush" : "TextBrush"),
                 TextWrapping = TextWrapping.Wrap
             };
@@ -131,6 +135,14 @@ internal sealed partial class MainWindow
             Grid.SetColumn(cell, i);
             grid.Children.Add(cell);
         }
+        var separator = new Border
+        {
+            Height = 1,
+            Background = Brush("BorderBrush"),
+            VerticalAlignment = VerticalAlignment.Bottom
+        };
+        Grid.SetColumnSpan(separator, cells.Length);
+        grid.Children.Add(separator);
         return grid;
     }
 }

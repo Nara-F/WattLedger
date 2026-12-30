@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -376,13 +377,13 @@ public sealed class PowerChart : FrameworkElement
         {
             var power = hovered.Watts is { } watts ? $"{watts:+0.00;-0.00;0.00} W" : AppText.Get("power unavailable");
             var percent = hovered.BatteryPercent is { } battery ? $"{battery}%" : AppText.Get("battery unavailable");
-            var text = _hoverText ??= Text($"{hovered.Timestamp.ToLocalTime():MM-dd HH:mm:ss} · {power} · {percent}", 11);
+            var text = _hoverText ??= Text($"{hovered.Timestamp.ToLocalTime():MM-dd HH:mm:ss} · {power} · {percent}", 13);
             var x = Math.Max(layout.PlotLeft, Math.Min(XAt(hovered.Timestamp, layout) + 10, ActualWidth - text.Width - 12));
             context.DrawRoundedRectangle(_hoverBackBrush!, null,
                 new Rect(x - 5, layout.PlotTop + 4, text.Width + 10, text.Height + 8), 4, 4);
             context.DrawText(text, new Point(x, layout.PlotTop + 8));
         }
-        if (layout.ActualStart is null) context.DrawText(_emptyText ??= Text(AppText.Get("No samples in this range"), 12), new Point(layout.PlotLeft + 10, layout.PlotTop + 12));
+        if (layout.ActualStart is null) context.DrawText(_emptyText ??= Text(AppText.Get("No samples in this range"), 13), new Point(layout.PlotLeft + 10, layout.PlotTop + 12));
     }
 
     private PowerChartLayout EnsureLayout()
@@ -396,8 +397,10 @@ public sealed class PowerChart : FrameworkElement
         {
             var value = layout.PowerMaximum - (layout.PowerMaximum - layout.PowerMinimum) * i / 5;
             var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / 5;
-            _labels.Add((Text($"{value:0} W"), new Point(2, y - 7)));
-            _labels.Add((Text($"{100 - i * 20}%"), new Point(layout.PlotRight + 6, y - 7)));
+            var watts = Text($"{value:0} W");
+            var percent = Text($"{100 - i * 20}%");
+            _labels.Add((watts, new Point(Math.Max(0, layout.PlotLeft - watts.Width - 6), y - watts.Height / 2)));
+            _labels.Add((percent, new Point(layout.PlotRight + 6, y - percent.Height / 2)));
         }
         foreach (var tick in layout.TimeTicks)
         {
@@ -446,8 +449,9 @@ public sealed class PowerChart : FrameworkElement
     }
     private Brush Resource(string key, string? fallback = null) => TryFindResource(key) as Brush ??
         (fallback is not null ? TryFindResource(fallback) as Brush : null) ?? Brushes.Gray;
-    private FormattedText Text(string text, double size = 9) => new(text, CultureInfo.CurrentCulture,
-        FlowDirection.LeftToRight, new Typeface("Segoe UI"), size, Resource("MutedBrush"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
+    private FormattedText Text(string text, double size = 12) => new(text, CultureInfo.CurrentCulture,
+        FlowDirection.LeftToRight, new Typeface(TextElement.GetFontFamily(this), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
+        size, Resource("MutedBrush"), VisualTreeHelper.GetDpi(this).PixelsPerDip);
     private static DateTimeOffset TimeAt(double x, PowerChartLayout layout) => layout.TimeStart.AddSeconds(
         Math.Clamp((x - layout.PlotLeft) / (layout.PlotRight - layout.PlotLeft), 0, 1) * (layout.TimeEnd - layout.TimeStart).TotalSeconds);
     private static double XAt(DateTimeOffset time, PowerChartLayout layout) => layout.PlotLeft +

@@ -13,6 +13,10 @@ WattLedger is MIT-licensed. It depends on the following open-source packages. Th
 | Tmds.DBus.Protocol | MIT | Linux logind suspend/resume and desktop tray-host D-Bus integration |
 | System.Management | MIT | Optional WMI brightness query |
 | .NET / WPF | MIT | Runtime and desktop framework |
+| Inter (Ledger Sans subset) | SIL Open Font License 1.1 | Dashboard text and tabular figures |
+| Noto Sans SC (Ledger Han subset) | SIL Open Font License 1.1 | Simplified Chinese interface |
+
+Desktop builds embed both font licenses and include copies under `Fonts/`. See the [font sources and subset information](src/WattLedger.Desktop/Fonts/README.md).
 
 The vendored Avalonia.Wayland source, minimal upstream source generators, public signing key, upstream MIT license, and provenance manifest are in [`third_party/Avalonia.Wayland`](third_party/Avalonia.Wayland/README.md). Its pointer-gestures patch is recorded in [`docs/patches/avalonia-12.1.4-wayland-pinch.patch`](docs/patches/avalonia-12.1.4-wayland-pinch.patch). It uses official matching Avalonia and NWayland packages for the remaining assemblies.
 

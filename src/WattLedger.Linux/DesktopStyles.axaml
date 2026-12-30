@@ -1,0 +1,142 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:WattLedger.Linux">
+  <!-- Keep the native templates, keyboard handling and accessibility peers. -->
+  <Style Selector="Window">
+    <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="FontFamily" Value="{x:Static local:ThemeResources.InterfaceFont}" />
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="ContextMenu, MenuItem, ComboBoxItem, ToolTip">
+    <Setter Property="FontFamily" Value="{x:Static local:ThemeResources.InterfaceFont}" />
+    <Setter Property="FontSize" Value="14" />
+  </Style>
+  <Style Selector="Button.command, ComboBox, TextBox.time">
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Padding" Value="10,4" />
+  </Style>
+  <Style Selector="Button.command">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Button.command:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="ComboBox:pointerover /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+  </Style>
+  <Style Selector="Button.command:pressed /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
+  </Style>
+  <Style Selector="ComboBox:pressed /template/ Border#Background">
+    <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
+  </Style>
+  <Style Selector="Button.command:focus-visible /template/ ContentPresenter">
+    <Setter Property="BorderBrush" Value="{DynamicResource BlueBrush}" />
+  </Style>
+  <Style Selector="ComboBox:focus-visible /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{DynamicResource BlueBrush}" />
+  </Style>
+  <Style Selector="Button.command:disabled, ComboBox:disabled, TextBox.time:disabled">
+    <Setter Property="Opacity" Value="0.58" />
+  </Style>
+
+  <Style Selector="TextBox.time">
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
+    <Setter Property="PlaceholderForeground" Value="{DynamicResource MutedBrush}" />
+    <Setter Property="TextAlignment" Value="Center" />
+    <Setter Property="Width" Value="104" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="CaretBrush" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="TextBox.time /template/ TextBlock#PART_Placeholder">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="TextBox.time:pointerover /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource FieldHoverBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
+  </Style>
+  <Style Selector="TextBox.time:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BlueBrush}" />
+    <Setter Property="BorderThickness" Value="2" />
+  </Style>
+  <Style Selector="TextBox.time.invalid /template/ Border#PART_BorderElement">
+    <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
+  </Style>
+
+  <!-- Disclosures sit directly on their parent surface. -->
+  <Style Selector="Expander">
+    <Setter Property="BorderBrush" Value="Transparent" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="Padding" Value="0,10,0,0" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector="Expander /template/ Border#ExpanderContent">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0,2,2,2" />
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+    <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pressed /template/ Border#ToggleButtonBackground">
+    <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch, CheckBox">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="MinHeight" Value="32" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Border#OuterBorder">
+    <Setter Property="Background" Value="{DynamicResource AccentButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentButtonBrush}" />
+  </Style>
+  <Style Selector="ToggleSwitch:checked /template/ Ellipse#SwitchKnobOn">
+    <Setter Property="Fill" Value="White" />
+  </Style>
+
+  <!-- A change in visibility cancels the old animation. Never animate live data. -->
+  <Style Selector="Window.motion ScrollViewer.page[IsVisible=True], Window.motion Expander:expanded /template/ Border#ExpanderContent">
+    <Style.Animations>
+      <Animation Duration="0:0:0.135" Easing="QuadraticEaseOut">
+        <KeyFrame Cue="0%">
+          <Setter Property="Opacity" Value="0.6" />
+        </KeyFrame>
+        <KeyFrame Cue="100%">
+          <Setter Property="Opacity" Value="1" />
+        </KeyFrame>
+      </Animation>
+    </Style.Animations>
+  </Style>
+  <Style Selector="ToggleSwitch">
+    <Setter Property="KnobTransitions" Value="{x:Null}" />
+  </Style>
+  <Style Selector="Window.motion ToggleSwitch">
+    <Setter Property="KnobTransitions">
+      <Transitions>
+        <DoubleTransition Property="Canvas.Left" Duration="0:0:0.12" Easing="QuadraticEaseOut" />
+      </Transitions>
+    </Setter>
+  </Style>
+</Styles>

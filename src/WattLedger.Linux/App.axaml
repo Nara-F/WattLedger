@@ -4,9 +4,6 @@
              RequestedThemeVariant="Default">
   <Application.Styles>
     <FluentTheme />
-    <Style Selector="Window">
-      <Setter Property="Background" Value="{DynamicResource WindowBackgroundBrush}" />
-      <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    </Style>
+    <StyleInclude Source="/DesktopStyles.axaml" />
   </Application.Styles>
 </Application>

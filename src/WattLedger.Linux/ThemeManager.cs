@@ -51,6 +51,12 @@ public sealed partial class App
 // through DynamicResource, while these brush instances update when the OS theme changes.
 internal static class ThemeResources
 {
+    // The packaged families cover dashboard text and tabular numbers. Keep OS
+    // fallbacks for user-provided app names and characters outside the subsets.
+    public static FontFamily InterfaceFont { get; } = new(
+        "avares://WattLedger.Linux/Fonts#Ledger Sans, avares://WattLedger.Linux/Fonts#Ledger Han, " +
+        "Noto Sans CJK SC, Microsoft YaHei UI, DejaVu Sans");
+
     private static readonly Dictionary<string, SolidColorBrush> Brushes = new();
     internal static readonly LinearGradientBrush ChartAreaBrush = new()
     {

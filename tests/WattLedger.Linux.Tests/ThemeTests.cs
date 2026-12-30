@@ -29,10 +29,29 @@ public sealed class ThemeTests
             var b = Luminance(Color.Parse(back));
             return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
         }
-        foreach (var background in new[] { "WindowBackgroundBrush", "CardBrush", "SidebarBrush" })
+        foreach (var background in new[] { "WindowBackgroundBrush", "CardBrush", "SidebarBrush", "FieldBrush", "FieldHoverBrush" })
             foreach (var foreground in new[] { "TextBrush", "MutedBrush" })
                 Assert.True(Contrast(palette[foreground], palette[background]) >= 4.5, foreground + " on " + background);
         Assert.True(Contrast("#FFFFFF", palette["AccentButtonBrush"]) >= 4.5);
+        Assert.True(Contrast(palette["FieldBorderBrush"], palette["FieldBrush"]) >= 3);
+        Assert.True(Contrast(palette["BlueBrush"], palette["FieldBrush"]) >= 3);
+    }
+
+    [AvaloniaFact]
+    public void Embedded_fonts_supply_both_weights_and_stable_figure_widths()
+    {
+        foreach (var weight in new[] { FontWeight.Normal, FontWeight.SemiBold })
+        {
+            var sans = new Typeface(ThemeResources.InterfaceFont, weight: weight);
+            var han = new Typeface(new FontFamily("avares://WattLedger.Linux/Fonts#Ledger Han"), weight: weight);
+            Assert.Equal("Ledger Sans", sans.GlyphTypeface.FamilyName);
+            Assert.Equal("Ledger Han", han.GlyphTypeface.FamilyName);
+            Assert.Equal(weight, sans.GlyphTypeface.Weight);
+            Assert.Equal(weight, han.GlyphTypeface.Weight);
+            double Width(string value) => new FormattedText(value, System.Globalization.CultureInfo.InvariantCulture,
+                FlowDirection.LeftToRight, sans, 14, Brushes.Black).Width;
+            Assert.Equal(Width("11:11:11"), Width("08:58:03"), 3);
+        }
     }
 
     [AvaloniaFact]

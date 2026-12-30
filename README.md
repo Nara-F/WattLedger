@@ -25,7 +25,9 @@ Enable **Settings → Notifications → Standby drain alerts** for system notifi
 
 ![Standby comparison and history in the Linux desktop, using synthetic data](docs/standby.png)
 
-[Overview](docs/desktop-overview.png) · [Daily totals](docs/history.png) · Synthetic data
+[Overview](docs/desktop-overview.png) · [Windows sessions](docs/history.png) · Synthetic data
+
+Time fields accept HH:mm and HH:mm:ss. Press Enter to calculate the range. The desktop apps include their [fonts](src/WattLedger.Desktop/Fonts/README.md) for offline use. Windows observes the system animation setting. On Linux, GNOME's setting is checked at startup and `WATTLEDGER_REDUCE_MOTION=1` disables the added transitions on any desktop.
 
 ## Why another battery tool?
 

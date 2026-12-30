@@ -43,8 +43,8 @@ internal sealed record PowerChartLayout(
         IReadOnlyList<PowerPoint> samples, double width, double height,
         TimeSpan? maximumGap = null, ChartTimeRange? viewport = null)
     {
-        const double left = 42;
-        const double right = 42;
+        const double left = 48;
+        const double right = 48;
         const double top = 16;
         const double bottom = 38;
 
