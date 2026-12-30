@@ -29,6 +29,7 @@
     <Compile Include="../WattLedger.Desktop/ThemePreference.cs" Link="ThemePreference.cs" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../WattLedger.Desktop/HistoryView.cs" Link="Shared/HistoryView.cs" />
     <Compile Include="../WattLedger.Desktop/TrayStatus.cs" Link="Shared/TrayStatus.cs" />
     <Compile Include="../WattLedger.Desktop/QuickPreview.cs" Link="Shared/QuickPreview.cs" />
     <Compile Include="../WattLedger.Desktop/RecordingPreference.cs" Link="Shared/RecordingPreference.cs" />

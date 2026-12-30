@@ -6,7 +6,18 @@ English · [简体中文](README.zh-CN.md)
 
 WattLedger records how much energy your battery actually delivers, separates active use from sleep, breaks system power down into package / CPU / GPU / DRAM where the hardware exposes it, and keeps a long-term battery-health history. No kernel driver, no administrator rights for basic battery readings, no network, no telemetry.
 
-Current source: **0.2.1** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+Current source: **0.3.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+
+## Install and review history
+
+Choose a matching [release](https://github.com/dazi9/WattLedger/releases) from 0.3.0 onward. The downloads include the runtime.
+
+- **Windows x64** — Extract `wattledger-desktop-win-x64.zip` and run `WattLedger.exe`. Optionally close the app and run `Install.cmd` to install or update it under `%LocalAppData%\Programs\WattLedger` and create a Start menu shortcut. Removing that folder and shortcut preserves your ledger.
+- **Ubuntu / Debian x64** — Run `sudo apt install ./wattledger-linux-x64.deb` in the download directory and launch from the applications menu.
+
+Open **Sessions** for the latest complete sleep or gap. Expand **30-day history** to compare recorded days. Daily totals prorate cross-midnight intervals by elapsed time. Whole intervals appear separately and never count twice. Run `wattledger history --days 7` for 1–366 days and add `--json` for structured output.
+
+[Sessions with synthetic readings](docs/history.png)
 
 ![WattLedger dashboard with synthetic demonstration data](docs/desktop-overview.png)
 
@@ -20,7 +31,7 @@ WattLedger is deliberately narrow:
 
 - **Live power:** battery discharge/charge watts, voltage, remaining energy, time left.
 - **Energy accounting:** trapezoidal integration of battery power, calibrated against the battery's remaining-capacity counter.
-- **Session ledger:** AC, charging, battery and Modern Standby segments with start/end percentage, duration, Wh and average watts.
+- **Session ledger** with AC, charging, battery, confirmed sleep and inferred gaps, including percentages, duration, Wh and average watts.
 - **Hardware breakdown:** Windows Energy Meter (RAPL) counters for package, CPU, GPU and DRAM power on supported Intel/AMD machines.
 - **Battery health:** design capacity, full-charge capacity, cycle count and stored health history.
 - **Long-term history:** SQLite, local-only, exportable to CSV, JSON or Markdown.
@@ -51,7 +62,7 @@ The Linux desktop supports native Wayland (experimental) and X11. Automatic sele
 
 Basic battery readings do not require administrator rights or a kernel driver. Linux sensor availability depends on readable kernel sysfs interfaces.
 
-## Quick start
+## Run from source
 
 On Windows, in PowerShell or a terminal:
 
@@ -115,7 +126,7 @@ Reports and exports run in the background. Chart history loads incrementally, an
 
 Linux battery values are read from kernel sysfs and converted from its micro-units to WattLedger's internal mWh, mW and mV units. Missing sysfs values remain unavailable. A missing or zero `power_now` falls back to usable `current_now` and voltage. When a battery reports no usable rate, WattLedger estimates energy from capacity changes; quantization and firmware update cadence can make short intervals appear as zero.
 
-Linux does not provide RAPL, brightness or foreground-process readings. A `SleepGap` is timestamp-detected; when logind suspend and resume events are both observed, its note records that confirmation, otherwise it remains explicitly inferred. Missing capacity is marked as unavailable, and report summaries flag standby energy as partial.
+Linux reads accessible powercap counters and logind sleep events. Brightness and foreground-process readings are unavailable.
 
 Basic live readings and UI startup have been checked on Ubuntu 24.04.5 GNOME. Per-model sensor coverage and suspend behavior are tracked in [supported hardware](docs/supported-hardware.md), and the backend design is documented in [Linux display backends](docs/linux-display-backends.md).
 
@@ -182,7 +193,7 @@ Windows power events ───────────────────�
 - **Battery:** SetupAPI enumeration plus `IOCTL_BATTERY_QUERY_STATUS` / `IOCTL_BATTERY_QUERY_INFORMATION` for mWh, mW, mV, design capacity, full-charge capacity and cycle count on Windows; sysfs on Linux.
 - **System power:** the battery's discharge rate is the ground truth. On Intel/AMD machines, the Windows Energy Meter performance counter set exposes package, CPU, GPU and DRAM power without a driver.
 - **Energy:** trapezoidal integration of net battery power over each sample interval, with a remaining-capacity fallback when firmware reports no rate.
-- **Sleep gaps:** a sampling gap longer than 60 seconds remains `ModernStandby` on Windows for historical compatibility and is labeled `SleepGap` on Linux. A Linux session note records a confirmed suspend/resume only when both logind events were observed; otherwise the gap remains inferred. Gap energy uses remaining-capacity deltas when available; unavailable energy retains the existing numeric zero in the schema but is marked in the note and report as incomplete.
+- **Sleep and gaps** use paired suspend and resume events on both desktops. Intervals longer than 60 seconds without a pair and legacy `ModernStandby` rows are inferred. Missing capacity is unavailable. Check `HasEnergy` in JSON before using numeric fields.
 - **Storage:** SQLite in WAL mode, one row per sample, one row per session, one health snapshot per day.
 
 See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for the formulas and edge cases.
@@ -192,7 +203,7 @@ See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for the formulas and edge cases.
 ```text
 src/WattLedger.Core/      Native readers, energy engine, SQLite, reports
 src/WattLedger.Desktop/   Shared UI-free chart math/state, dashboard loading, theme preferences
-src/WattLedger.Cli/       Scriptable CLI (status / watch / today / export / diag)
+src/WattLedger.Cli/       Scriptable CLI (status / watch / today / history / apps / export / diag)
 src/WattLedger.App/       WPF tray app and dashboard
 src/WattLedger.Linux/     Avalonia desktop app for Linux
 tests/                    Unit tests for integration and session state
@@ -217,7 +228,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 
 - **0.1:** Windows energy journal, tray app, CLI, CSV/JSON/Markdown export, battery health.
 - **0.2.x:** shared chart navigation and statistics, themes, day-boundary-safe reports, native Wayland backend, precision-touchpad pinch, English/Simplified Chinese UI.
-- **Next:** broader hardware, compositor and device coverage.
+- **0.3** adds whole overnight intervals and 30-day summaries on the Sessions page.
 - **Later:** historical/multi-day chart navigation, standby alerts, additional packaging and architectures, standardized battery-rundown validation.
 
 ## Limitations
@@ -228,7 +239,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 - Native Wayland pinch depends on the compositor exposing pointer gestures; X11/XWayland keeps wheel, Ctrl+scroll, button and keyboard zoom.
 - Windows precision-touchpad gestures depend on what the device and Windows deliver; wheel, Ctrl+scroll, buttons and keyboard zoom remain available.
 - Per-app estimates reflect observed CPU time. Display, storage, GPU and other system activity cannot be reliably assigned to individual applications.
-- If the app is not running during a sleep period, that interval cannot be reconstructed. A Linux `SleepGap` is not proof that the machine slept. Keep the app running for continuous history; Linux supports user-scoped XDG autostart.
+- Leave the desktop open or in the tray to capture sleep events. The standalone CLI sampler can only infer gaps. Intervals when the sampler was closed cannot be reconstructed.
 - Windows testing is primarily on a MECHREVO WUJIE (Intel Core Ultra 5 226V, Windows 11 build 26200). Linux startup has been checked on Ubuntu 24.04.5 GNOME. See [supported hardware](docs/supported-hardware.md); community reports for other laptops are welcome.
 
 ## Contributing

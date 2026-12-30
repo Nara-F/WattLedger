@@ -36,7 +36,7 @@ internal static class PlatformSensorFactory
         private readonly Lazy<BatteryReader> _battery = new(() => new BatteryReader());
         private readonly Lazy<EnergyMeterReader> _energy = new(() => new EnergyMeterReader());
         private readonly Lazy<BrightnessReader> _brightness = new(() => new BrightnessReader());
-        public string GapSessionType => "ModernStandby";
+        public string GapSessionType => "SleepGap";
         public bool ShouldTrackSessions(BatterySnapshot battery) => WindowsShouldTrackSessions(battery);
         public BatterySnapshot ReadBattery() => _battery.Value.Read();
         public IReadOnlyList<BatteryDeviceSnapshot> ReadBatteryDevices() => _battery.Value.ReadDevices();

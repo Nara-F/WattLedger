@@ -302,11 +302,90 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition MaxHeight="300">
+                            <RowDefinition.Style>
+                                <Style TargetType="RowDefinition">
+                                    <Setter Property="Height" Value="Auto" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ElementName=HistoryExpander, Path=IsExpanded}" Value="True">
+                                            <Setter Property="Height" Value="*" />
+                                            <Setter Property="MinHeight" Value="142" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding HistoryDays.Count}" Value="0">
+                                            <Setter Property="Height" Value="Auto" />
+                                            <Setter Property="MinHeight" Value="0" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </RowDefinition.Style>
+                        </RowDefinition>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <TextBlock Text="{local:Translate Text=&quot;Today's ledger&quot;}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Text="{Binding HistoryHeading}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding HistoryDetails}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                    </StackPanel>
+                    <Expander Grid.Row="1" x:Name="HistoryExpander"
+                              Header="{local:Translate Text=&quot;30-day history&quot;}" Foreground="{DynamicResource TextBrush}"
+                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                        <Grid Margin="0,6,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="{local:Translate Text=&quot;No recorded days yet.&quot;}" HorizontalAlignment="Center">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HistoryDays.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <DataGrid ItemsSource="{Binding HistoryDays}" RowHeight="32" CanUserSortColumns="False"
+                                      AutomationProperties.Name="{local:Translate Text=&quot;30-day history&quot;}">
+                                <DataGrid.Style>
+                                    <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                                        <Style.Triggers>
+                                            <Trigger Property="HasItems" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </DataGrid.Style>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="{local:Translate Text=Date}" Binding="{Binding Date}" Width="*" MinWidth="91" />
+                                    <DataGridTextColumn Header="{local:Translate Text=Used}" Binding="{Binding Used}" Width="*" MinWidth="90" />
+                                    <DataGridTextColumn Header="{local:Translate Text=Active}" Binding="{Binding Active}" Width="*" MinWidth="79" />
+                                    <DataGridTextColumn Header="{local:Translate Text=&quot;Sleep / gaps&quot;}" Binding="{Binding Gaps}" Width="*" MinWidth="94" />
+                                    <DataGridTextColumn Header="{local:Translate Text=&quot;Gap avg.&quot;}" Binding="{Binding Average}" Width="*" MinWidth="78" />
+                                    <DataGridTextColumn Header="{local:Translate Text=Evidence}" Binding="{Binding Evidence}" Width="1.6*" MinWidth="155" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Grid.Row="1" Margin="0,6,0,0"
+                                       Text="{local:Translate Text=&quot;Recorded days only. * Partial total. Gap averages use battery intervals only.&quot;}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HistoryDays.Count}" Value="0">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Grid>
+                    </Expander>
+                    <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                            Margin="0,14,0,0" Padding="0,14,0,0">
+                        <TextBlock Text="{local:Translate Text=&quot;Today's ledger&quot;}" Style="{StaticResource SectionTitle}" />
+                    </Border>
                     <DataGrid x:Name="SessionsGrid"
-                              Grid.Row="1"
+                              Grid.Row="3"
                               Margin="0,8,0,0"
                               ItemsSource="{Binding Sessions}">
                         <DataGrid.Columns>
@@ -319,8 +398,8 @@
                             <DataGridTextColumn Header="{local:Translate Text=&quot;AVG W&quot;}" Binding="{Binding Average}" Width="76" />
                         </DataGrid.Columns>
                     </DataGrid>
-                    <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;No sessions recorded today&quot;}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <TextBlock Grid.Row="3" Text="{local:Translate Text=&quot;No sessions recorded today&quot;}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
                                 <Style.Triggers>

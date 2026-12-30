@@ -24,7 +24,7 @@ The relevant fields are:
 | `PowerState` | flags | online / charging / discharging |
 | `CycleCount` | count | if the firmware exposes it |
 
-`GetSystemPowerStatus` supplies the AC line state and a percentage fallback.
+`GetSystemPowerStatus` supplies the AC line state and a percentage fallback. Windows sums each capacity field only when every enumerated battery interface returned a reading for that field. A failed device query leaves aggregate capacity unavailable for that sample. A pack reporting zero remaining energy contributes a real zero.
 
 On Linux, battery entries are read from `/sys/class/power_supply`. Linux sysfs exports `energy_now`, `energy_full`, and `energy_full_design` in µWh; WattLedger divides by 1,000 to store mWh. `power_now` (µW) and `voltage_now` (µV) are converted to mW and mV. If only `current_now` (µA) and voltage are available, their product is converted to mW. Values that are absent, unreadable, unsupported, or invalid remain unavailable; they are not replaced with invented measurements. Some devices expose charge in µAh rather than energy, so energy capacity can remain unavailable even when a percentage is available.
 
@@ -93,8 +93,8 @@ Each sample belongs to one of:
 | `AC` | plugged in, not charging (battery full or charge paused) |
 | `Charging` | plugged in and charging |
 | `Battery` | on battery, actively sampling |
-| `ModernStandby` | historical Windows classification for a sampling gap longer than 60 seconds |
-| `SleepGap` | Linux positive sampling gap confirmed by observed logind suspend/resume events, including gaps of 60 seconds or less; unconfirmed gaps require more than 60 seconds and are marked inferred |
+| `ModernStandby` | legacy Windows gap, always treated as inferred |
+| `SleepGap` | Windows or Linux sampling interval with both power events, or an inferred gap longer than 60 seconds |
 
 A session closes when the type changes or when the sampler detects a gap. The interval at a transition is assigned to the previous state, which is conservative for AC/battery switches.
 
@@ -104,26 +104,30 @@ Linux session tracking deliberately requires a present system battery and eviden
 
 ### Standby accounting
 
-On Windows, Modern Standby can suspend the app process. When sampling resumes, WattLedger sees a time gap and preserves the existing `ModernStandby` session type and threshold of more than 60 seconds. On Linux, an event-confirmed positive gap uses `SleepGap` even when it is 60 seconds or less. If both logind suspend and resume events are received, the session note records the event-confirmed pair; if the system bus is unavailable or an event is missed, only gaps longer than 60 seconds are classified as inferred `SleepGap` sessions. Timestamps alone do not prove the machine suspended. Gap energy is computed from remaining-capacity deltas, not guessed idle wattage:
+Windows and Linux use the same evidence rules. The Windows desktop observes `PowerModeChanged` and the Linux desktop observes logind. A suspend followed by a confirmed resume separates the samples on either side, even when they are at most 60 seconds apart. A timestamp gap longer than 60 seconds without the event pair is **inferred**. A stalled process can produce exactly that pattern. A sampler without power notifications, such as the CLI, can only infer gaps from timestamps.
+
+The evidence describes a transition. It cannot distinguish S0, S3 or hibernation, or tell how much of the interval the machine spent asleep. Existing Windows `ModernStandby` rows retain their original type in SQLite and are read as inferred. A new gap resets the running power estimate so that pre-suspend samples do not affect the remaining time after resume.
 
 ```
-E_standby = (capacity_before - capacity_after) / 1000
+E_gap (Wh) = (capacity_before_mWh - capacity_after_mWh) / 1000
 ```
 
-This is why standby drain is reported separately and is not mixed into active-use averages. If the machine was fully off and the battery did not change, the session reports approximately zero.
+Both endpoints must have a capacity reading. When either is missing, the historical numeric column still contains zero for compatibility, `HasEnergy` is false and the summary marks the total partial. A measured zero change has both endpoints and `HasEnergy` is true. Battery capacity can be quantized, so a zero delta does not establish zero physical consumption.
 
-The sampler must have capacity readings before and after a gap to calculate a capacity delta. The current session schema stores gap energy as a numeric value: missing capacity is represented as `0 Wh`, the same value used for an unchanged capacity. Therefore `0 Wh` does not prove there was no drain; consult the nullable start/end capacity fields and the session note (`battery energy unavailable`). Report summaries flag standby energy as partial if one or more included standby sessions have missing capacity. A logind event pair confirms a suspend/resume transition but cannot recover battery measurements during the interval.
+The session note stores event evidence, power source and energy availability. Repeated resume notifications preserve the observed suspend/resume pair until the next sample. A new `battery at both endpoints` marker requires both samples to indicate battery operation. Either AC or charging indicates external power. Different endpoint states mark a power source change. Older `Battery` and `battery state` notes describe only the wake sample, so their net energy still counts toward daily totals but their gaps are ineligible for battery-only averages and comparisons. Even equal endpoints cannot rule out a temporary charger connection during a gap.
 
 ## 5. Reports
 
 - **Active Wh** — positive energy from `Battery` sessions.
-- **Standby Wh** — positive energy from Windows `ModernStandby` and Linux `SleepGap` sessions. Linux session notes distinguish an observed logind suspend/resume pair from an inferred timestamp gap. If gap capacity is missing, the report marks standby energy as partial.
-- **Charged Wh** — absolute value of negative energy from `Charging` sessions.
-- **Average active watts** — active Wh / active hours.
-- **Average standby watts** — standby Wh / standby hours.
+- **Standby Wh** — positive net capacity changes from sleep and inferred gaps, including legacy Windows rows. `InferredSeconds` is the unconfirmed portion of `StandbySeconds`.
+- **Charged Wh** — the magnitude of negative net energy, including gains during a gap.
+- **Average active watts** — active Wh divided by active hours.
+- **Average gap watts on battery** — nonnegative net drain divided by the matching hours on battery. AC, mixed-source, unknown-source and net-gain intervals are excluded from both numerator and denominator. If there is no eligible time or a gap has missing capacity, `HasStandbyAverage` is false. Ignore the numeric placeholder in that case.
 - **Battery health** — `FullChargedCapacity / DesignedCapacity`, if both are known.
 
 Daily reports use the local calendar day as a half-open interval `[local midnight, next local midnight)`. Sessions that cross midnight are clipped to each day and their duration, energy and capacity values are prorated; a session is never counted in full on two days. The next midnight is resolved independently from the current one so daylight-saving days are 23 or 25 hours long. The session ledger still stores each underlying sample/session once; only the day view is split.
+
+The history query reads session rows for 1–366 local days, including the requested day through the given time. Daily totals use the same clipping and arithmetic as the day report. The separate sleep list keeps each gap in full when its resume time falls in the window, ordered by most recent resume. A gap from 23:00 to 07:00 is shown as one eight-hour interval on a normal night, even when the daily buckets show one and seven hours. Resuming at midnight assigns the full gap to the new day’s sleep list. The sleep list does not add energy to the daily buckets.
 
 Timestamps are stored as UTC milliseconds. The UI and Markdown report convert to local time; CSV exports both `timestamp_local` and `timestamp_utc`.
 
@@ -142,8 +146,8 @@ These are power-rate estimates. They do not apply the ledger's capacity-delta fa
 1. **Firmware rate is not a lab shunt.** Some laptops report rate in coarse steps, some report zero while charging, and some use a sign convention that differs from the Windows documentation. WattLedger uses the power-state flags and falls back to capacity deltas.
 2. **Capacity is quantized.** Many batteries update `RemainingCapacity` in 1% steps. Over a 5-second interval this can look like zero change; over minutes it is useful for calibration.
 3. **RAPL is package-only.** It does not include the display, storage, network, or VRM losses. Use it for breakdown and trends, not as the total.
-4. **Sampling gaps can be ambiguous.** A gap over 60 seconds retains Windows `ModernStandby` for compatibility. Linux notes a confirmed suspend/resume only when both logind events are observed and accepts any positive gap, including 60 seconds or less; unconfirmed gaps require more than 60 seconds and remain inferred. A paused process or scheduling delay can also cause an inferred gap. If capacity is missing, the existing session schema stores 0 Wh, but the note and report mark energy as unavailable/partial.
-5. **Per-app attribution is not implemented yet.** A future implementation would estimate CPU/GPU shares and label them as estimates; it is not a feature of the current v0.2.x release.
+4. **Sampling gaps can be ambiguous.** An inferred interval can include active use. A confirmed transition can still have missing capacity or a changed power source.
+5. **Per-app attribution is approximate.** Hardware energy domains cover only part of the system. The process estimates are separate from battery discharge.
 
 ## 7. Validation
 

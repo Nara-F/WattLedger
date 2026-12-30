@@ -15,16 +15,35 @@ public sealed record DayReport
     public double ChargeWh { get; init; }
     public double ActiveSeconds { get; init; }
     public double StandbySeconds { get; init; }
+    public double InferredSeconds { get; init; }
     public double AcSeconds { get; init; }
     public double AverageActiveWatts { get; init; }
     public double AverageStandbyWatts { get; init; }
     public bool StandbyEnergyIncomplete { get; init; }
+    public bool HasStandbyAverage { get; init; }
     public HealthRecord? Health { get; init; }
     public BatterySnapshot? Battery { get; init; }
 }
 
 public static class ReportBuilder
 {
+    /// <summary>One session query, no sample scans. Include today's partial
+    /// local day and the preceding days up to the requested count.</summary>
+    public static HistoryReport BuildHistory(LedgerDatabase database, DateTimeOffset now, int days = 7)
+    {
+        if (days is < 1 or > 366) throw new ArgumentOutOfRangeException(nameof(days));
+        var start = LocalDay.Start(LocalDay.DateOf(now).AddDays(1 - days));
+        var sessions = database.GetSessions(start, now);
+        var summaries = LedgerDatabase.Summarize(sessions, start, now).Reverse().ToArray();
+        // Include the entire gap on the day of resume even if suspension
+        // preceded the window. A resume exactly at midnight belongs to today.
+        var gaps = sessions
+            .Where(s => s.IsSleepGap && s.DurationSeconds > 0 && s.End >= start && s.End <= now)
+            .OrderByDescending(s => s.End)
+            .ToArray();
+        return new HistoryReport(summaries, gaps);
+    }
+
     public static DayReport BuildDay(LedgerDatabase database, DateOnly date)
     {
         var (start, end) = LocalDay.Range(date);
@@ -36,18 +55,8 @@ public static class ReportBuilder
             .Where(session => session is { DurationSeconds: > 0 })
             .Select(session => session!)
             .ToArray();
-        var activeSessions = sessions.Where(s => s.Type == "Battery").ToArray();
-        var standbySessions = sessions.Where(s => s.Type is "ModernStandby" or "SleepGap").ToArray();
-        var standbyEnergyIncomplete = standbySessions.Any(s =>
-            s.Note?.Contains("battery energy unavailable", StringComparison.OrdinalIgnoreCase) == true);
-        var acSessions = sessions.Where(s => s.Type is "AC" or "Charging").ToArray();
-
-        var activeWh = activeSessions.Sum(s => Math.Max(0, s.EnergyWh));
-        var standbyWh = standbySessions.Sum(s => Math.Max(0, s.EnergyWh));
-        var chargeWh = sessions.Sum(s => Math.Max(0, -s.EnergyWh));
-        var activeSeconds = activeSessions.Sum(s => s.DurationSeconds);
-        var standbySeconds = standbySessions.Sum(s => s.DurationSeconds);
-        var acSeconds = acSessions.Sum(s => s.DurationSeconds);
+        var summary = DailySummary.FromSessions(date, sessions);
+        var acSeconds = sessions.Where(s => s.Type is "AC" or "Charging").Sum(s => s.DurationSeconds);
 
         var latest = database.GetLatestSample(start, end.AddTicks(-1));
 
@@ -55,14 +64,16 @@ public static class ReportBuilder
         {
             Date = date,
             Sessions = sessions,
-            DischargeWh = activeWh + standbyWh,
-            ChargeWh = chargeWh,
-            ActiveSeconds = activeSeconds,
-            StandbySeconds = standbySeconds,
+            DischargeWh = summary.DischargeWh,
+            ChargeWh = summary.ChargeWh,
+            ActiveSeconds = summary.ActiveSeconds,
+            StandbySeconds = summary.StandbySeconds,
+            InferredSeconds = summary.InferredSeconds,
             AcSeconds = acSeconds,
-            AverageActiveWatts = activeSeconds > 0 ? activeWh / (activeSeconds / 3600.0) : 0,
-            AverageStandbyWatts = standbySeconds > 0 ? standbyWh / (standbySeconds / 3600.0) : 0,
-            StandbyEnergyIncomplete = standbyEnergyIncomplete,
+            AverageActiveWatts = summary.AverageActiveWatts,
+            AverageStandbyWatts = summary.AverageStandbyWatts,
+            StandbyEnergyIncomplete = summary.StandbyEnergyIncomplete,
+            HasStandbyAverage = summary.HasStandbyAverage,
             Health = database.GetLatestHealth(),
             Battery = latest is null
                 ? null
@@ -147,9 +158,9 @@ public static class ReportBuilder
         builder.AppendLine($"- Battery energy used{(report.StandbyEnergyIncomplete ? " (partial; sleep energy unavailable for some gaps)" : "")}: **{report.DischargeWh:0.00} Wh**");
         builder.AppendLine($"- Battery energy charged: **{report.ChargeWh:0.00} Wh**");
         builder.AppendLine($"- Active on battery: **{FormatDuration(report.ActiveSeconds)}**");
-        builder.AppendLine($"- Sleep / standby: **{FormatDuration(report.StandbySeconds)}**");
+        builder.AppendLine($"- Sleep and sampling gaps: **{FormatDuration(report.StandbySeconds)}** ({FormatDuration(report.InferredSeconds)} inferred)");
         builder.AppendLine($"- Average active power: **{report.AverageActiveWatts:0.0} W**");
-        builder.AppendLine($"- Average standby power: **{(report.StandbyEnergyIncomplete ? "incomplete; some gap energy unavailable" : $"{report.AverageStandbyWatts:0.0} W")}**");
+        builder.AppendLine($"- Average gap power on battery: **{(report.HasStandbyAverage ? $"{report.AverageStandbyWatts:0.00} W" : "unavailable")}**");
         if (report.Health?.HealthPercent is { } health)
         {
             builder.AppendLine($"- Battery health: **{health:0.0}%**");
@@ -160,8 +171,10 @@ public static class ReportBuilder
         builder.AppendLine("|---|---|---|---|---:|---:|---:|---|");
         foreach (var session in report.Sessions)
         {
+            var energy = session.HasEnergy ? $"{session.EnergyWh:0.00} Wh" : "unavailable";
+            var power = session.HasEnergy ? $"{session.AverageWatts:0.0} W" : "unavailable";
             builder.AppendLine(
-                $"| {session.Start.ToLocalTime():HH:mm:ss} | {session.End.ToLocalTime():HH:mm:ss} | {StateLabel(session.Type)} | {FormatDuration(session.DurationSeconds)} | {FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)} | {session.EnergyWh:0.00} Wh | {session.AverageWatts:0.0} W | {session.Note?.Replace("|", "\\|") ?? ""} |");
+                $"| {session.Start.ToLocalTime():HH:mm:ss} | {session.End.ToLocalTime():HH:mm:ss} | {StateLabel(session.Type)} | {FormatDuration(session.DurationSeconds)} | {FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)} | {energy} | {power} | {session.Note?.Replace("|", "\\|") ?? ""} |");
         }
 
         builder.AppendLine();
@@ -181,7 +194,7 @@ public static class ReportBuilder
     public static string StateLabel(string type) => type switch
     {
         "Battery" => "Battery · 清醒",
-        "ModernStandby" => "Modern Standby · 待机",
+        "ModernStandby" => "Inferred gap · 推断缺口",
         "SleepGap" => "Sleep gap",
         "AC" => "AC · 插电",
         "Charging" => "Charging · 充电",

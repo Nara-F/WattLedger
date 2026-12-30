@@ -308,7 +308,9 @@ public sealed class WattLedgerService : IDisposable
         lock (_sampleGate)
         {
             if (_disposed || _stopping) return;
-            _confirmedSuspendResume = confirmedByEvent && _suspendObserved;
+            // A second resume notification can arrive before the queued sample.
+            // Preserve the observed pair until the sampler consumes it.
+            _confirmedSuspendResume |= confirmedByEvent && _suspendObserved;
             _suspendObserved = false;
             _suspended = false;
         }
@@ -339,6 +341,9 @@ public sealed class WattLedgerService : IDisposable
 
     public DayReport GetReport(DateOnly date) =>
         ReportBuilder.BuildDay(_database, date);
+
+    public HistoryReport GetHistory(DateTimeOffset now, int days = 7) =>
+        ReportBuilder.BuildHistory(_database, now, days);
 
     public IReadOnlyList<SessionRecord> GetSessions(DateTimeOffset from, DateTimeOffset to) =>
         _database.GetSessions(from, to);
@@ -385,13 +390,13 @@ public sealed class WattLedgerService : IDisposable
 
     private void UpdateSessions(SampleRecord sample, bool confirmedSuspendResume)
     {
-        var result = _sessionTracker.Add(
-            sample,
-            _sensors.GapSessionType,
-            _sensors.GapSessionType == "SleepGap" && confirmedSuspendResume);
+        var result = _sessionTracker.Add(sample, _sensors.GapSessionType, confirmedSuspendResume);
         foreach (var completed in result.Completed)
         {
             _database.UpsertSession(completed);
+            // Never estimate the new running average from pre-suspend power
+            // readings, or from a pair of capacity samples spanning the gap.
+            if (completed.IsSleepGap) _recentSamples.Clear();
         }
 
         if (result.Current is { DurationSeconds: > 0 })

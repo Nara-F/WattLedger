@@ -78,11 +78,13 @@ public sealed class ServiceIntegrationTests
         Assert.Throws<InvalidOperationException>(fixture.Service.SampleOnce);
     }
 
-    [Fact]
-    public async Task Confirmed_suspend_resume_creates_a_confirmed_sleep_gap_session()
+    [Theory]
+    [InlineData("SleepGap")]
+    [InlineData("ModernStandby")]
+    public async Task Confirmed_suspend_resume_creates_a_confirmed_sleep_gap_session(string platformGapType)
     {
         using var fixture = new ServiceFixture();
-        fixture.Sensors.GapSessionType = "SleepGap";
+        fixture.Sensors.GapSessionType = platformGapType;
         var start = fixture.LocalMorning;
         fixture.Sensors.Enqueue(Battery(start, discharge: 6_000, remaining: 60_000));
         fixture.Sensors.Enqueue(Battery(start.AddSeconds(5), discharge: 6_000, remaining: 59_950));
@@ -106,9 +108,55 @@ public sealed class ServiceIntegrationTests
         Assert.Equal(5, battery.DurationSeconds);
         var gap = Assert.Single(sessions, s => s.Type == "SleepGap");
         Assert.Contains("Suspend/resume event confirmed", gap.Note);
+        Assert.True(gap.IsSleepConfirmed);
         Assert.Equal(595, gap.DurationSeconds);
         Assert.Equal(1.95, gap.EnergyWh, 6);
+        Assert.Equal(gap, fixture.Service.GetHistory(end).LastSleep);
         Assert.Equal(3, fixture.Service.Database.GetSampleCount());
+    }
+
+    [Fact]
+    public async Task Duplicate_resume_before_sampling_preserves_one_confirmed_interval()
+    {
+        using var fixture = new ServiceFixture();
+        var start = fixture.LocalMorning;
+        fixture.Sensors.Enqueue(Battery(start, 6_000, 60_000));
+        fixture.Sensors.Enqueue(Battery(start.AddHours(2), 6_000, 59_000));
+        fixture.Sensors.Enqueue(Battery(start.AddHours(2).AddSeconds(5), 6_000, 58_990));
+        var completed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Service.SampleRecorded += (_, sample) =>
+        {
+            if (sample.Timestamp == start)
+            {
+                // The sampler still holds its lock. Both notifications precede either queued read.
+                fixture.Service.NotifySuspend();
+                fixture.Service.NotifyResume();
+                fixture.Service.NotifyResume();
+            }
+            else if (sample.Timestamp > start.AddHours(2)) completed.TrySetResult();
+        };
+
+        fixture.Service.SampleOnce();
+        await completed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var history = fixture.Service.GetHistory(start.AddHours(3));
+        Assert.True(Assert.Single(history.SleepSessions).IsSleepConfirmed);
+        Assert.Equal(5, Assert.Single(history.Days).ActiveSeconds);
+    }
+
+    [Fact]
+    public void A_stall_is_inferred_and_clears_the_pre_gap_runtime_estimate()
+    {
+        using var fixture = new ServiceFixture();
+        var start = fixture.LocalMorning;
+        fixture.Sensors.Enqueue(Battery(start, discharge: 6_000, remaining: 60_000));
+        fixture.Sensors.Enqueue(Battery(start.AddMinutes(5), discharge: null, remaining: 59_000));
+
+        Assert.NotNull(fixture.Service.SampleOnce().EstimatedRemainingHours);
+        Assert.Null(fixture.Service.SampleOnce().EstimatedRemainingHours);
+        var gap = Assert.Single(fixture.Service.GetHistory(start.AddHours(1)).SleepSessions);
+        Assert.False(gap.IsSleepConfirmed);
+        Assert.Equal("SleepGap", gap.Type);
+        Assert.Equal(1.0, gap.EnergyWh);
     }
 
     [Fact]

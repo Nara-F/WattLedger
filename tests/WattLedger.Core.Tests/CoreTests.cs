@@ -79,7 +79,9 @@ public sealed class SessionTrackerTests
         var afterSleep = Sample(start.AddHours(2), ac: false, percent: 80, remaining: 48_000, rate: 6_000);
         var r5 = tracker.Add(afterSleep);
 
-        var standby = Assert.Single(r5.Completed, s => s.Type == "ModernStandby");
+        var standby = Assert.Single(r5.Completed, s => s.Type == "SleepGap");
+        Assert.False(standby.IsSleepConfirmed);
+        Assert.True(standby.IsBatterySleep);
         Assert.Equal(10.0, standby.EnergyWh, 3);
         Assert.Equal(7180L, standby.DurationSeconds);
         Assert.Equal("Battery", r5.Current!.Type);

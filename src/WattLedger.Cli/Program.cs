@@ -54,6 +54,7 @@ internal static class Program
                 "watch" => await RunWatchAsync(service, options),
                 "apps" => await RunAppsAsync(service, options),
                 "apps-report" => RunAppsReport(service, options),
+                "history" => RunHistory(service, options),
                 "today" => RunReport(service, DateOnly.FromDateTime(DateTime.Now)),
                 "report" => RunReport(service, ParseDate(options.GetValueOrDefault("date"))),
                 "export" => RunExport(service, options),
@@ -67,6 +68,49 @@ internal static class Program
             AnsiConsole.MarkupLine($"[red]Error:[/] {Markup.Escape(ex.Message)}");
             return 1;
         }
+    }
+
+    private static int RunHistory(WattLedgerService service, IReadOnlyDictionary<string, string> options)
+    {
+        if (!int.TryParse(options.GetValueOrDefault("days", "30"), NumberStyles.None,
+                CultureInfo.InvariantCulture, out var days) || days is < 1 or > 366)
+            throw new ArgumentException("--days must be a whole number from 1 to 366.");
+
+        var history = service.GetHistory(DateTimeOffset.Now, days);
+        if (options.ContainsKey("json"))
+        {
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(history));
+            return 0;
+        }
+
+        if (history.Days.Count > 0)
+        {
+            var table = new Table().Border(TableBorder.Rounded);
+            foreach (var title in new[] { "Day", "Used", "Active", "Sleep / gaps", "Inferred", "Gap avg." })
+                table.AddColumn(title);
+            foreach (var day in history.Days)
+                table.AddRow(day.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    $"{day.DischargeWh:0.00} Wh" + (day.StandbyEnergyIncomplete ? "*" : ""),
+                    ReportBuilder.FormatDuration(day.ActiveSeconds),
+                    ReportBuilder.FormatDuration(day.StandbySeconds),
+                    ReportBuilder.FormatDuration(day.InferredSeconds),
+                    day.HasStandbyAverage ? $"{day.AverageStandbyWatts:0.00} W" : "—");
+            AnsiConsole.Write(table);
+            AnsiConsole.WriteLine("* Partial total. Gap averages use battery intervals only.");
+        }
+        else AnsiConsole.WriteLine("No recorded days in this period.");
+
+        if (history.SleepSessions.Count == 0) return 0;
+        AnsiConsole.WriteLine("Whole intervals by resume date (already included in the daily totals where they overlap)");
+        foreach (var s in history.SleepSessions)
+        {
+            var state = s.IsSleepConfirmed ? "confirmed sleep" : "inferred gap";
+            var source = s.IsBatterySleep ? "battery" : "AC or uncertain";
+            var energy = s.HasEnergy ? $"{s.EnergyWh:0.00} Wh · {s.AverageWatts:0.00} W" : "energy unavailable";
+            AnsiConsole.WriteLine($"{s.Start.ToLocalTime():yyyy-MM-dd HH:mm} → {s.End.ToLocalTime():yyyy-MM-dd HH:mm}  " +
+                $"{ReportBuilder.FormatDuration(s.DurationSeconds)} · {state} · {source} · {energy}");
+        }
+        return 0;
     }
 
     private static int RunStatus(WattLedgerService service)
@@ -596,7 +640,10 @@ internal static class Program
         summary.AddRow(report.StandbyEnergyIncomplete ? "Battery energy used (partial)" : "Battery energy used", $"{report.DischargeWh:0.00} Wh");
         summary.AddRow("Battery energy charged", $"{report.ChargeWh:0.00} Wh");
         summary.AddRow("Active on battery", $"{ReportBuilder.FormatDuration(report.ActiveSeconds)}  (avg {report.AverageActiveWatts:0.0} W)");
-        summary.AddRow("Sleep / standby", $"{ReportBuilder.FormatDuration(report.StandbySeconds)}  (avg {(report.StandbyEnergyIncomplete ? "incomplete" : $"{report.AverageStandbyWatts:0.0} W")})");
+        var gapAverage = report.HasStandbyAverage ? $"{report.AverageStandbyWatts:0.00} W" : "unavailable";
+        summary.AddRow("Sleep / gaps", $"{ReportBuilder.FormatDuration(report.StandbySeconds)}  (battery avg {gapAverage})");
+        if (report.InferredSeconds > 0)
+            summary.AddRow("Of which inferred", ReportBuilder.FormatDuration(report.InferredSeconds));
         summary.AddRow("AC / charging", ReportBuilder.FormatDuration(report.AcSeconds));
         if (report.Health?.HealthPercent is { } health)
         {
@@ -627,11 +674,12 @@ internal static class Program
             table.AddRow(
                 session.Start.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture),
                 session.End.ToLocalTime().ToString("HH:mm:ss", CultureInfo.InvariantCulture),
+                session.IsSleepGap ? session.IsSleepConfirmed ? "Confirmed sleep" : "Inferred gap" :
                 Markup.Escape(ReportBuilder.StateLabel(session.Type)),
                 ReportBuilder.FormatDuration(session.DurationSeconds),
                 $"{FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)}",
-                $"{session.EnergyWh:0.00} Wh",
-                $"{session.AverageWatts:0.0} W",
+                session.HasEnergy ? $"{session.EnergyWh:0.00} Wh" : "unavailable",
+                session.HasEnergy ? $"{session.AverageWatts:0.00} W" : "—",
                 Markup.Escape(session.Note ?? ""));
         }
 
@@ -706,6 +754,7 @@ internal static class Program
         AnsiConsole.WriteLine("                                    Per-application CPU usage over a short window (resource usage, not energy)");
         AnsiConsole.WriteLine("  wattledger apps-report [--date yyyy-MM-dd] [--top n] [--categories]");
         AnsiConsole.WriteLine("                                    Daily CPU time and estimated energy by application or category");
+        AnsiConsole.WriteLine("  wattledger history [--days 1..366] [--json]   Daily summaries and whole sleep intervals (default 30 days)");
         AnsiConsole.WriteLine("  wattledger today                  Show today's energy ledger");
         AnsiConsole.WriteLine("  wattledger report --date 2026-10-20");
         AnsiConsole.WriteLine("  wattledger export --format csv|json|md --output report.csv [--date yyyy-MM-dd]");

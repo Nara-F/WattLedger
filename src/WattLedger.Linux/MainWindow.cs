@@ -987,8 +987,8 @@ internal sealed partial class MainWindow : Window
     {
         var report = snapshot.Report;
         _today.Text = $"{report.DischargeWh:0.0} Wh";
-        _todayDetail.Text = AppText.Format("active {0} · standby {1}", ReportBuilder.FormatDuration(report.ActiveSeconds), ReportBuilder.FormatDuration(report.StandbySeconds)) +
-                            (report.StandbyEnergyIncomplete ? AppText.Get(" · some sleep-gap energy unavailable") : "");
+        _todayDetail.Text = HistoryView.Today(report);
+        ApplyHistory(HistoryView.Create(snapshot.History));
 
         if (updateSamples) _chart.Samples = snapshot.Samples;
         UpdateChartRange();
@@ -1118,14 +1118,11 @@ internal sealed partial class MainWindow : Window
         {
             session.Start.ToLocalTime().ToString("HH:mm:ss"),
             session.End.ToLocalTime().ToString("HH:mm:ss"),
-            SessionStateLabel(session),
+            HistoryView.State(session),
             ReportBuilder.FormatDuration(session.DurationSeconds),
             $"{FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)}",
-            (session.Type is "SleepGap" or "ModernStandby") &&
-            session.Note?.Contains("energy unavailable", StringComparison.OrdinalIgnoreCase) == true
-                ? AppText.Get("Unavailable")
-                : $"{session.EnergyWh:0.00} Wh",
-            FormatAverageWatts(session)
+            session.HasEnergy ? $"{session.EnergyWh:0.00} Wh" : AppText.Get("Unavailable"),
+            session.HasEnergy ? $"{session.AverageWatts:0.00} W" : "—"
         };
         for (var index = 0; index < fields.Length; index++)
         {
@@ -1140,31 +1137,6 @@ internal sealed partial class MainWindow : Window
             BorderThickness = new Thickness(0, 0, 0, 1),
             Child = grid
         };
-    }
-
-    private static string SessionStateLabel(SessionRecord session)
-    {
-        if (session.Type == "ModernStandby")
-        {
-            return AppText.Get("Modern Standby");
-        }
-
-        if (session.Type == "SleepGap")
-        {
-            var confirmed = session.Note?.Contains("Suspend/resume event confirmed", StringComparison.Ordinal) == true;
-            return confirmed ? AppText.Get("Sleep gap (confirmed)") : AppText.Get("Sleep gap (inferred)");
-        }
-
-        return AppText.SessionState(session.Type);
-    }
-
-    private static string FormatAverageWatts(SessionRecord session)
-    {
-        var energyUnavailable = (session.Type is "SleepGap" or "ModernStandby") &&
-                                session.Note?.Contains("energy unavailable", StringComparison.OrdinalIgnoreCase) == true;
-        return energyUnavailable || session.DurationSeconds <= 0
-            ? "—"
-            : $"{session.AverageWatts:0.0} W";
     }
 
     private async void ExportAsync(string format)

@@ -29,6 +29,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _timeLeftDetailText = "—";
     private string _todayEnergyText = "—";
     private string _todayDetailText = "—";
+    private string _historyHeading = "—";
+    private string _historyDetails = "";
     private string _stateText = Get("STARTING");
     private string _statusText = Get("Collecting the first sample…");
     private Brush _powerBrush = GreenBrush;
@@ -73,6 +75,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public ObservableCollection<SessionRow> Sessions { get; } = new();
 
     public ObservableCollection<AppRow> Apps { get; } = new();
+
+    public ObservableCollection<HistoryRow> HistoryDays { get; } = new();
+
+    public string HistoryHeading
+    {
+        get => _historyHeading;
+        private set => Set(ref _historyHeading, value);
+    }
+
+    public string HistoryDetails
+    {
+        get => _historyDetails;
+        private set => Set(ref _historyDetails, value);
+    }
 
     public string PowerText
     {
@@ -179,8 +195,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         try
         {
             var snapshot = await Task.Run(() => _dataLoader.Load(DateTimeOffset.Now));
-            _lastSnapshot = snapshot;
-            ApplyReport(snapshot.Report);
+            ApplyReport(snapshot);
 
             ChartSamples = snapshot.Samples;
 
@@ -197,10 +212,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void ApplyReport(DayReport report)
+    private void ApplyReport(DashboardSnapshot snapshot)
     {
+        _lastSnapshot = snapshot;
+        var report = snapshot.Report;
         TodayEnergyText = $"{report.DischargeWh:0.0} Wh";
-        TodayDetailText = Format("active {0} · standby {1}", ReportBuilder.FormatDuration(report.ActiveSeconds), ReportBuilder.FormatDuration(report.StandbySeconds));
+        TodayDetailText = HistoryView.Today(report);
+
+        var history = HistoryView.Create(snapshot.History);
+        HistoryHeading = history.Heading;
+        HistoryDetails = history.Details;
+        // Keep older rows and the reader's scroll position stable on each live refresh.
+        for (var i = 0; i < history.Days.Count; i++)
+        {
+            if (i >= HistoryDays.Count) HistoryDays.Add(history.Days[i]);
+            else if (HistoryDays[i] != history.Days[i]) HistoryDays[i] = history.Days[i];
+        }
+        while (HistoryDays.Count > history.Days.Count) HistoryDays.RemoveAt(HistoryDays.Count - 1);
 
         Sessions.Clear();
         foreach (var session in report.Sessions
@@ -211,11 +239,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Sessions.Add(new SessionRow(
                 session.Start.ToLocalTime().ToString("HH:mm:ss"),
                 session.End.ToLocalTime().ToString("HH:mm:ss"),
-                AppText.SessionState(session.Type),
+                HistoryView.State(session),
                 ReportBuilder.FormatDuration(session.DurationSeconds),
                 $"{FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)}",
-                $"{session.EnergyWh:0.00} Wh",
-                $"{session.AverageWatts:0.0} W"));
+                session.HasEnergy ? $"{session.EnergyWh:0.00} Wh" : Get("Unavailable"),
+                session.HasEnergy ? $"{session.AverageWatts:0.00} W" : "—"));
         }
 
         RefreshApps();
@@ -233,7 +261,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public void RefreshLanguage()
     {
-        if (_lastSnapshot is { } snapshot) ApplyReport(snapshot.Report);
+        if (_lastSnapshot is { } snapshot) ApplyReport(snapshot);
         if (_startupError is not null) SetStartupFailure(_startupError);
         else if (_service.Latest is { } status) ApplyStatus(status);
         else

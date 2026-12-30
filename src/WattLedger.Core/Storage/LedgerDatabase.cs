@@ -104,6 +104,7 @@ public sealed class LedgerDatabase
             );
 
             CREATE INDEX IF NOT EXISTS ix_sessions_start ON sessions(start_ts);
+            CREATE INDEX IF NOT EXISTS ix_sessions_end ON sessions(end_ts);
 
             CREATE TABLE IF NOT EXISTS battery_health (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -591,8 +592,14 @@ public sealed class LedgerDatabase
             return Array.Empty<DailySummary>();
         }
 
-        var byDay = new Dictionary<DateOnly, DailyAccumulator>();
-        foreach (var session in GetSessions(from, to))
+        return Summarize(GetSessions(from, to), from, to);
+    }
+
+    internal static IReadOnlyList<DailySummary> Summarize(
+        IEnumerable<SessionRecord> sessions, DateTimeOffset from, DateTimeOffset to)
+    {
+        var byDay = new Dictionary<DateOnly, List<SessionRecord>>();
+        foreach (var session in sessions)
         {
             var sessionStart = session.Start < from ? from : session.Start;
             var sessionEnd = session.End > to ? to : session.End;
@@ -618,19 +625,19 @@ public sealed class LedgerDatabase
                     continue;
                 }
 
-                if (!byDay.TryGetValue(day, out var accumulator))
+                if (!byDay.TryGetValue(day, out var records))
                 {
-                    accumulator = new DailyAccumulator();
-                    byDay[day] = accumulator;
+                    records = [];
+                    byDay[day] = records;
                 }
 
-                accumulator.Add(slice);
+                records.Add(slice);
             }
         }
 
         return byDay
             .OrderBy(entry => entry.Key)
-            .Select(entry => entry.Value.ToSummary(entry.Key))
+            .Select(entry => DailySummary.FromSessions(entry.Key, entry.Value))
             .ToArray();
     }
 
@@ -698,48 +705,6 @@ public sealed class LedgerDatabase
 
         result.Add(samples[^1]);
         return result;
-    }
-
-    private sealed class DailyAccumulator
-    {
-        private double _activeWh;
-        private double _standbyWh;
-        private double _chargeWh;
-        private double _activeSeconds;
-        private double _standbySeconds;
-        private bool _standbyEnergyIncomplete;
-
-        public void Add(SessionRecord session)
-        {
-            var isStandby = session.Type is "ModernStandby" or "SleepGap";
-            if (session.Type == "Battery")
-            {
-                _activeSeconds += session.DurationSeconds;
-                if (session.EnergyWh > 0) _activeWh += session.EnergyWh;
-            }
-            else if (isStandby)
-            {
-                _standbySeconds += session.DurationSeconds;
-                if (session.EnergyWh > 0) _standbyWh += session.EnergyWh;
-                if (session.Note?.Contains("battery energy unavailable", StringComparison.OrdinalIgnoreCase) == true)
-                {
-                    _standbyEnergyIncomplete = true;
-                }
-            }
-
-            if (session.EnergyWh < 0) _chargeWh -= session.EnergyWh;
-        }
-
-        public DailySummary ToSummary(DateOnly date) => new()
-        {
-            Date = date,
-            ActiveWh = _activeWh,
-            StandbyWh = _standbyWh,
-            ChargeWh = _chargeWh,
-            ActiveSeconds = _activeSeconds,
-            StandbySeconds = _standbySeconds,
-            StandbyEnergyIncomplete = _standbyEnergyIncomplete
-        };
     }
 
     private static SampleRecord ReadSample(SqliteDataReader reader)

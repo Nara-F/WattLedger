@@ -6,7 +6,7 @@ using WattLedger.Core.Time;
 
 namespace WattLedger.Desktop;
 
-internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPoint> Samples, IReadOnlyList<AppResourceRow> Apps, IReadOnlyList<AppResourceRow> Categories);
+internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPoint> Samples, IReadOnlyList<AppResourceRow> Apps, IReadOnlyList<AppResourceRow> Categories, HistoryReport History);
 
 /// <summary>One pre-formatted row of the desktop "apps today" panel. Energy text is empty
 /// when no attribution exists (no powercap domains, or recording was off) — the UI renders
@@ -91,6 +91,6 @@ internal sealed class DashboardDataLoader(WattLedgerService service)
         var categories = AppCategories.Summarize(usage).Select(group => new AppResourceRow(group.Name,
             ReportBuilder.FormatDuration(group.CpuSeconds), group.EstimatedWh, group.Sources, group.Partial,
             group.Apps, Share(group.CpuSeconds))).ToArray();
-        return new DashboardSnapshot(report, points, apps, categories);
+        return new DashboardSnapshot(report, points, apps, categories, service.GetHistory(now, 30));
     }
 }

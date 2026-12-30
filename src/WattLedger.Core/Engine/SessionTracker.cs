@@ -15,7 +15,7 @@ public sealed class SessionTracker
 
     public SessionRecord? Current => _current?.ToRecord();
 
-    public SessionTrackerResult Add(SampleRecord sample) => Add(sample, "ModernStandby", false);
+    public SessionTrackerResult Add(SampleRecord sample) => Add(sample, "SleepGap");
 
     public SessionTrackerResult Add(
         SampleRecord sample,
@@ -32,9 +32,7 @@ public sealed class SessionTracker
         }
 
         var gap = sample.Timestamp - _lastSample.Timestamp;
-        var confirmedSleepGap = gapSessionType == "SleepGap" &&
-                                gapConfirmedBySuspendEvents &&
-                                gap > TimeSpan.Zero;
+        var confirmedSleepGap = gapConfirmedBySuspendEvents && gap > TimeSpan.Zero;
         if (gap > GapThreshold || confirmedSleepGap)
         {
             var closed = _current.Close(_lastSample);
@@ -114,18 +112,21 @@ public sealed class SessionTracker
         var duration = current.Timestamp - previous.Timestamp;
         var averageWatts = EnergyIntegrator.AverageWatts(energyWh, duration);
 
+        var externalBefore = previous.IsAcOnline || previous.IsCharging;
+        var externalAfter = current.IsAcOnline || current.IsCharging;
+        var power = externalBefore != externalAfter
+            ? "power source changed"
+            : externalAfter ? "AC state" : SessionRecord.BatteryState;
+        var evidence = confirmedBySuspendEvents ? SessionRecord.ConfirmedGap : SessionRecord.InferredGap;
+        var energy = previous.RemainingMwh.HasValue && current.RemainingMwh.HasValue
+            ? "energy estimated from capacity change"
+            : "battery energy unavailable";
         return new SessionRecord
         {
             Start = previous.Timestamp,
             End = current.Timestamp,
-            Type = type,
-            Note = type == "ModernStandby"
-                ? current.IsAcOnline ? "AC" : "Battery"
-                : $"{(confirmedBySuspendEvents ? "Suspend/resume event confirmed" : "Inferred sleep gap")}; " +
-                  $"{(current.IsAcOnline ? "AC" : "battery")} state; " +
-                  (previous.RemainingMwh is not null && current.RemainingMwh is not null
-                      ? "energy estimated from capacity change"
-                      : "battery energy unavailable"),
+            Type = type == "ModernStandby" ? "SleepGap" : type,
+            Note = $"{evidence}; {power}; {energy}",
             StartPercent = previous.BatteryPercent,
             EndPercent = current.BatteryPercent,
             StartRemainingMwh = previous.RemainingMwh,

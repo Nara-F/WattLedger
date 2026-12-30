@@ -92,8 +92,9 @@ public sealed class SessionTrackerBoundaryTests
             Sample(start.AddHours(2), ac: true, charging: false, chargeRate: null, remaining: 55_000),
             "ModernStandby");
 
-        var standby = Assert.Single(result.Completed, s => s.Type == "ModernStandby");
-        Assert.Equal("AC", standby.Note);
+        var standby = Assert.Single(result.Completed, s => s.Type == "SleepGap");
+        Assert.Contains("AC state", standby.Note);
+        Assert.False(standby.IsBatterySleep);
         Assert.Equal(0, standby.EnergyWh, 9);
     }
 

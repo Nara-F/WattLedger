@@ -6,7 +6,18 @@
 
 WattLedger 记录电池实际输出了多少能量，将活跃使用与睡眠分开，在硬件支持时把系统功率拆成 package / CPU / GPU / DRAM，并保存长期的电池健康历史。基础电池读数不需要内核驱动或管理员权限，不联网，也不含遥测。
 
-当前源码：**0.2.1** · [更新日志](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+当前源码：**0.3.0** · [更新日志](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+
+## 安装与查看历史
+
+从 [Releases](https://github.com/dazi9/WattLedger/releases) 选择对应版本。以下功能从 0.3.0 开始提供，预编译包无需安装 SDK。
+
+- **Windows x64**　解压 `wattledger-desktop-win-x64.zip` 后打开 `WattLedger.exe`。也可退出程序后运行 `Install.cmd`，安装到当前用户的 `%LocalAppData%\Programs\WattLedger` 并创建开始菜单快捷方式。更新时同样操作。删除程序和快捷方式会保留账本。
+- **Ubuntu / Debian x64**　下载 `wattledger-linux-x64.deb`，在下载目录运行 `sudo apt install ./wattledger-linux-x64.deb`，然后从应用菜单启动。
+
+进入**用电记录**，可查看最近一次完整睡眠或采样间隔。展开**近 30 天历史**查看每日总量。跨午夜的能量按时长分摊到各天，完整记录只供对照，不重复相加。命令行使用 `wattledger history --days 7`，加 `--json` 获取结构化数据，天数范围为 1 至 366。
+
+[用电记录示例（合成数据）](docs/history.png)
 
 ![WattLedger 仪表盘（合成演示数据）](docs/desktop-overview.png)
 
@@ -20,7 +31,7 @@ WattLedger 刻意做得窄：
 
 - **实时功率**：电池放电 / 充电功率、电压、剩余能量、预计剩余时间。
 - **能量核算**：对电池功率做梯形积分，并用电池剩余容量计数器校准。
-- **会话账本**：接电、充电、电池和 Modern Standby 时段，包含起止电量、时长、Wh 和平均功率。
+- **会话账本**　显示接电、充电、电池、已确认睡眠和推断间隔的起止电量、时长、Wh 和平均功率。
 - **硬件拆分**：在支持的 Intel / AMD 机器上，用 Windows Energy Meter（RAPL）计数器读取 package、CPU、GPU 和 DRAM 功率。
 - **电池健康**：设计容量、满充容量、循环次数和保存的健康历史。
 - **长期历史**：SQLite，本地保存，可导出 CSV、JSON 或 Markdown。
@@ -51,7 +62,7 @@ Linux 桌面支持原生 Wayland（实验性）和 X11。自动选择会在 Wayl
 
 基础电池读数不需要管理员权限或内核驱动。Linux 传感器可用性取决于可读的内核 sysfs 接口。
 
-## 快速开始
+## 从源码运行
 
 Windows 上，在 PowerShell 或终端中：
 
@@ -115,7 +126,7 @@ Linux 桌面接受 `--db <path>`、`--tray` 和 `--backend auto|wayland|x11`。�
 
 Linux 电池值来自内核 sysfs，并从微单位转换为 WattLedger 内部的 mWh、mW 和 mV。缺失的 sysfs 值保持不可用。`power_now` 缺失或为零时，回退到可用的 `current_now` 和电压。电池没有可用功率时，用容量变化估算能量；量化步长和固件更新频率会让短区间看起来为零。
 
-Linux 不提供 RAPL、亮度和前台进程读数。`SleepGap` 由时间戳检测；同时观察到 logind 的睡眠和唤醒事件时，备注会记录该确认，否则明确标记为推断。容量缺失时标记为不可用，报告摘要会把待机能量标为不完整。
+Linux 在权限允许时读取 powercap 能量计数器，不采集屏幕亮度或前台进程。睡眠事件来自 logind。
 
 基础实时读数和界面启动已在 Ubuntu 24.04.5 GNOME 上检查。具体机型的传感器覆盖和睡眠行为见 [硬件支持](docs/supported-hardware.md)，后端设计见 [Linux 显示后端](docs/linux-display-backends.md)。
 
@@ -182,7 +193,7 @@ Windows power events ───────────────────�
 - **电池**：Windows 上用 SetupAPI 枚举，并通过 `IOCTL_BATTERY_QUERY_STATUS` / `IOCTL_BATTERY_QUERY_INFORMATION` 读取 mWh、mW、mV、设计容量、满充容量和循环次数；Linux 读取 sysfs。
 - **系统功率**：电池放电率是基准。Intel / AMD 机器上，Windows Energy Meter 性能计数器无需驱动即可提供 package、CPU、GPU 和 DRAM 功率。
 - **能量**：对每个采样区间的净电池功率做梯形积分；固件不提供速率时回退到剩余容量变化。
-- **睡眠缺口**：超过 60 秒的采样缺口在 Windows 上保留 `ModernStandby` 分类以兼容历史数据，在 Linux 上标为 `SleepGap`。只有同时观察到 logind 的睡眠和唤醒事件时，Linux 会话备注才记录为已确认；否则保留推断。缺口能量在可用时用剩余容量差估算；不可用能量在库中保留数值零，但备注和报告会标为不完整。
+- **睡眠与间隔**　Windows 和 Linux 均区分成对的睡眠及恢复事件与超过 60 秒的采样中断。只有时间戳的间隔和旧版 `ModernStandby` 记录均标为推断。容量缺失时显示不可用，JSON 请检查 `HasEnergy`。
 - **存储**：SQLite WAL 模式，每个采样一行、每个会话一行、每天一个健康快照。
 
 公式和边界情况见 [docs/METHODOLOGY.md](docs/METHODOLOGY.md)。
@@ -192,7 +203,7 @@ Windows power events ───────────────────�
 ```text
 src/WattLedger.Core/      原生读取、能量引擎、SQLite、报告
 src/WattLedger.Desktop/   共享的无 UI 图表数学 / 状态、仪表盘加载、主题偏好
-src/WattLedger.Cli/       可脚本化 CLI（status / watch / today / export / diag）
+src/WattLedger.Cli/       可脚本化 CLI（status / watch / today / history / apps / export / diag）
 src/WattLedger.App/       Windows WPF 托盘应用与仪表盘
 src/WattLedger.Linux/     Linux Avalonia 桌面应用
 tests/                    积分与会话状态单元测试
@@ -217,7 +228,7 @@ WattLedger 按本地优先设计：
 
 - **0.1**：Windows 能量账本、托盘应用、CLI、CSV / JSON / Markdown 导出、电池健康。
 - **0.2.x**：共享图表导航与统计、主题、日边界安全报告、原生 Wayland 后端、精密触控板捏合、英文 / 简体中文界面。
-- **下一步**：更广的硬件、compositor 与设备覆盖。
+- **0.3**　用电记录页展示完整跨夜记录和近 30 天历史。
 - **后续**：历史 / 多日图表浏览、异常待机提醒、更多打包方式与架构、标准化电池放电测试。
 
 ## 限制
@@ -228,7 +239,7 @@ WattLedger 按本地优先设计：
 - 原生 Wayland 捏合取决于 compositor 是否暴露 pointer gestures；X11 / XWayland 保留滚轮、Ctrl + 滚轮、按钮和键盘缩放。
 - Windows 精密触控板手势取决于设备和 Windows 实际传递的输入；滚轮、Ctrl + 滚轮、按钮和键盘缩放始终可用。
 - 应用能耗按观测到的 CPU 时间占比估算。屏幕、存储、GPU 等功耗不能精确归到单个应用。
-- 应用未运行时的睡眠区间无法重建。Linux 的 `SleepGap` 不能证明机器真的睡眠。要保持连续历史，请让应用持续运行；Linux 支持用户级 XDG 自启动。
+- 应用关闭期间没有采样，无法重建整段睡眠。建议让桌面端保持运行。单独的 CLI 采集器只能推断采样间隔。
 - Windows 主要在 MECHREVO WUJIE（Intel Core Ultra 5 226V，Windows 11 build 26200）上测试。Linux 启动已在 Ubuntu 24.04.5 GNOME 上检查。其他机型见 [硬件支持](docs/supported-hardware.md)，欢迎提交报告。
 
 ## 贡献

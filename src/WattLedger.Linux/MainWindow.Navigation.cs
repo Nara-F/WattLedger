@@ -56,7 +56,11 @@ internal sealed partial class MainWindow
         };
         _applications.VerticalContentAlignment = _sessions.VerticalContentAlignment = VerticalAlignment.Top;
         _applications.Content = CreateAppsPanel();
-        _sessions.Content = CreateLedgerPanel();
+        _sessions.Content = new StackPanel
+        {
+            Spacing = 16,
+            Children = { CreateHistoryPanel(), CreateLedgerPanel() }
+        };
         _settings.Content = CreateSettings();
         var pages = new Grid { Children = { _dashboard, _applications, _sessions, _settings } };
         Grid.SetRow(pages, 1);
