@@ -250,3 +250,9 @@ MIT. See [LICENSE](LICENSE).
 Use `wattledger watch --apps` to opt in, then `wattledger apps-report --categories` or **Apps today → Group by category** on either desktop. Hover a group to inspect its members. Groups include every recorded app, even beyond the eight most CPU-active entries. Classification uses executable names only. Unrecognized names stay in Other.
 
 Wh are CPU-share estimates where powercap readings exist. A dash means unavailable, and partial means some CPU windows lacked attribution. These estimates never add to measured battery totals.
+
+## Tray behavior
+
+Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. Windows keeps double-click to open the dashboard. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
+
+Choose **Quick preview** from the dashboard or tray menu. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.

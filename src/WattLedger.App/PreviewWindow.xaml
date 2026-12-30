@@ -1,0 +1,28 @@
+<Window x:Class="WattLedger.App.PreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:WattLedger.App"
+        Title="{local:Translate Text=&quot;Quick preview&quot;}" Width="356"
+        ResizeMode="NoResize" SizeToContent="Height" WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI">
+    <StackPanel Margin="20,14,20,20">
+        <DockPanel>
+            <TextBlock Text="WattLedger" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="{Binding State}" HorizontalAlignment="Right" Style="{StaticResource SubtleText}" />
+        </DockPanel>
+        <DockPanel Margin="0,12,0,8">
+            <TextBlock Text="{Binding Battery}" Style="{StaticResource MetricValue}" />
+            <TextBlock Text="{Binding Power}" Style="{StaticResource MetricValue}" Foreground="{DynamicResource BlueBrush}" HorizontalAlignment="Right" />
+        </DockPanel>
+        <ProgressBar x:Name="Gauge" Height="6" Foreground="{DynamicResource GreenBrush}" Background="{DynamicResource ButtonBrush}"
+                     AutomationProperties.Name="{local:Translate Text=Battery}" />
+        <TextBlock Text="{Binding Estimate}" Style="{StaticResource SectionTitle}" Margin="0,12,0,2" />
+        <TextBlock Text="{Binding Updated}" Style="{StaticResource SubtleText}" />
+        <DockPanel Margin="0,18,0,0">
+            <Button Content="{local:Translate Text=Close}" Click="Dismiss" />
+            <Button Content="{local:Translate Text=&quot;Open WattLedger&quot;}" HorizontalAlignment="Right"
+                    Click="Open" IsDefault="True" Margin="0" />
+        </DockPanel>
+    </StackPanel>
+</Window>

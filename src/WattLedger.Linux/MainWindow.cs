@@ -21,7 +21,7 @@ namespace WattLedger.Linux;
 internal sealed class MainWindow : Window
 {
     private readonly WattLedgerService _service;
-    private readonly bool _startInTray;
+    private bool _startInTray;
     private readonly bool _monitorTrayHost;
     private readonly Action _shutdown;
     private readonly ReportRefreshGate _reportRefresh = new();
@@ -63,6 +63,10 @@ internal sealed class MainWindow : Window
     private readonly TextBox _selectionEnd = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
     private readonly MenuItem _startupMenuItem;
     private readonly TrayIcon _trayIcon;
+    private NativeMenuItem? _trayStatus;
+    private PreviewWindow? _preview;
+    private NativeMenuItem? _trayHide;
+    private bool _samplingError;
     private readonly DispatcherTimer _reportRefreshTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     private readonly TrayHostDetector _trayHostDetector;
     private bool _trayHostAvailable;
@@ -123,6 +127,7 @@ internal sealed class MainWindow : Window
         PropertyChanged += (_, args) =>
         {
             if (args.Property != WindowStateProperty && args.Property != IsVisibleProperty) return;
+            UpdateTrayActions();
             if (!CanRefresh)
             {
                 _reportRefresh.SetVisible(false);
@@ -141,7 +146,7 @@ internal sealed class MainWindow : Window
         _powerState.Text = AppText.Get("NOT RECORDING");
         _powerState.Foreground = Brush("OrangeBrush");
         _powerStateDot.Background = Brush("OrangeBrush");
-        _trayIcon.ToolTipText = AppText.Get("WattLedger · not recording");
+        UpdateTrayTooltip(null);
         ShowWindow();
     });
 
@@ -172,6 +177,7 @@ internal sealed class MainWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs args) => Post(() =>
     {
         _trayIcon.Menu = CreateTrayMenu();
+        _preview?.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
         if (_languageSelector is not null && !Equals(_languageSelector.SelectedItem, AppText.CurrentLanguage))
             _languageSelector.SelectedItem = AppText.CurrentLanguage;
         _startupMenuItem.Header = AppText.Get(StartupRegistration.IsEnabled ? "Disable start at login" : "Start at login");
@@ -181,7 +187,7 @@ internal sealed class MainWindow : Window
         {
             _status.Text = AppText.Format("Could not start sampling: {0}", _startupError);
             _powerState.Text = AppText.Get("NOT RECORDING");
-            _trayIcon.ToolTipText = AppText.Get("WattLedger · not recording");
+            UpdateTrayTooltip(null);
         }
         else if (_latestStatus is not null) ApplyStatus(_latestStatus);
         _chart.RefreshLanguage();
@@ -563,6 +569,7 @@ internal sealed class MainWindow : Window
     private Control CreateFooter()
     {
         var bar = new WrapPanel();
+        bar.Children.Add(ActionButton("Quick preview", ShowPreview));
         bar.Children.Add(ActionMenu("Application",
             ActionMenuItem("Export CSV", () => ExportAsync("csv")),
             ActionMenuItem("Export Markdown", () => ExportAsync("md")),
@@ -726,16 +733,43 @@ internal sealed class MainWindow : Window
         return tray;
     }
 
+    private void ShowPreview()
+    {
+        if (_disposed) return;
+        if (_preview is null)
+        {
+            _preview = new PreviewWindow(ShowWindow);
+            _preview.Closed += (_, _) => _preview = null;
+        }
+        _preview.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
+        _preview.Show();
+        _preview.WindowState = WindowState.Normal;
+        _preview.Activate();
+    }
+
     private NativeMenu CreateTrayMenu()
     {
         var menu = new NativeMenu();
+        _trayStatus = new NativeMenuItem(TrayStatus.Describe(_latestStatus, _startupError is not null, _samplingError))
+        {
+            IsEnabled = false
+        };
+        _trayHide = new NativeMenuItem(AppText.Get("Hide window"));
+        _trayHide.Click += (_, _) => HideToTrayAsync();
+        UpdateTrayActions();
         var show = new NativeMenuItem(AppText.Get("Open WattLedger"));
         show.Click += (_, _) => ShowWindow();
         var data = new NativeMenuItem(AppText.Get("Open data folder"));
         data.Click += (_, _) => OpenDataFolder();
         var exit = new NativeMenuItem(AppText.Get("Quit"));
         exit.Click += (_, _) => Quit();
+        menu.Add(_trayStatus);
+        menu.Add(new NativeMenuItemSeparator());
+        var preview = new NativeMenuItem(AppText.Get("Quick preview"));
+        preview.Click += (_, _) => ShowPreview();
+        menu.Add(preview);
         menu.Add(show);
+        menu.Add(_trayHide);
         menu.Add(data);
         menu.Add(new NativeMenuItemSeparator());
         menu.Add(exit);
@@ -746,17 +780,26 @@ internal sealed class MainWindow : Window
     {
         _reportRefresh.SetVisible(true);
         RefreshReportNow();
-        if (!_monitorTrayHost) return;
+        if (!_monitorTrayHost || _trayHostDetectorStarted) return;
         try
         {
             await _trayHostDetector.StartAsync();
+            if (_disposed) return;
             _trayHostDetectorStarted = true;
             _trayHostAvailable = _trayRegistered && _trayHostDetector.IsAvailable == true;
-            if (_startInTray && _trayHostAvailable && _startupError is null) HideToTray();
+            UpdateTrayActions();
+            // Only the first opening may honor --tray. An explicit activation
+            // during async host discovery must keep the window on screen.
+            var hideAtLaunch = _startInTray && _trayHostAvailable && _startupError is null;
+            _startInTray = false;
+            if (hideAtLaunch) HideToTray();
         }
         catch (Exception ex)
         {
+            if (_disposed) return;
+            _startInTray = false;
             _trayHostAvailable = false;
+            UpdateTrayActions();
             SetPlatformMessage("Could not confirm a tray host; window stays available. {0}", ex.Message);
         }
     }
@@ -789,7 +832,8 @@ internal sealed class MainWindow : Window
             catch { available = false; }
         }
         _checkingClose = false;
-        if (available)
+        if (_disposed) return;
+        if (available && _trayHostDetector.IsAvailable == true)
         {
             HideToTray();
             SetPlatformMessage("WattLedger is still running in the system tray.");
@@ -804,7 +848,7 @@ internal sealed class MainWindow : Window
 
     private void HideToTrayAsync()
     {
-        if (_trayRegistered && _trayHostAvailable) HideToTray();
+        if (_trayRegistered && _trayHostAvailable && _trayHostDetector.IsAvailable == true) HideToTray();
         else SetPlatformMessage("No StatusNotifier host is available; the window stays open.");
     }
 
@@ -818,12 +862,17 @@ internal sealed class MainWindow : Window
 
     private bool _trayHostDetectorStarted;
 
+    private void UpdateTrayActions()
+    {
+        if (_trayHide is not null) _trayHide.IsEnabled = IsVisible && _trayHostAvailable;
+    }
+
     internal void OnTrayHostAvailabilityChanged(object? sender, bool available) => Post(() =>
     {
         available &= _trayRegistered;
         var disappeared = _trayHostAvailable && !available;
         _trayHostAvailable = available;
-        if (available && !IsVisible && _startInTray) return;
+        UpdateTrayActions();
         if (!available && !IsVisible && disappeared)
         {
             ShowWindow();
@@ -849,6 +898,7 @@ internal sealed class MainWindow : Window
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        _preview?.Close();
         AppText.LanguageChanged -= OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged -= OnThemeChanged;
         _reportRefreshTimer.Stop();
@@ -868,6 +918,7 @@ internal sealed class MainWindow : Window
     private void OnStatusUpdated(object? sender, LedgerStatus status) => Post(() =>
     {
         _latestStatus = status;
+        _samplingError = false;
         if (CanRefresh) ApplyStatus(status);
         else UpdateTrayTooltip(status);
     });
@@ -900,7 +951,8 @@ internal sealed class MainWindow : Window
     private void OnError(object? sender, string message) => Post(() =>
     {
         if (IsVisible) _status.Text = AppText.Format("Sampling error: {0}", message);
-        else _trayIcon.ToolTipText = AppText.Get("WattLedger · sampling error");
+        _samplingError = true;
+        UpdateTrayTooltip(null);
     });
 
     private void ApplyStatus(LedgerStatus status)
@@ -961,7 +1013,7 @@ internal sealed class MainWindow : Window
         _status.Text = battery.IsCharging || battery.IsDischarging || battery.IsAcOnline
             ? AppText.Format("Recording locally · last sample {0:HH:mm:ss}", status.Timestamp.ToLocalTime())
             : AppText.Format("State unavailable · session tracking paused · last reading {0:HH:mm:ss}", status.Timestamp.ToLocalTime());
-        _trayIcon.ToolTipText = $"WattLedger · {_battery.Text} · {_power.Text}";
+        UpdateTrayTooltip(status);
     }
 
     private void OnReportRefresh(object? sender, EventArgs args)
@@ -1279,22 +1331,21 @@ internal sealed class MainWindow : Window
 
     public void ShowWindow()
     {
+        if (_disposed) return;
+        _startInTray = false;
         Show();
-        WindowState = WindowState.Normal;
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         if (_reportRefresh.SetVisible(CanRefresh)) RefreshReportNow();
         if (_latestStatus is not null) ApplyStatus(_latestStatus);
     }
 
-    private void UpdateTrayTooltip(LedgerStatus status)
+    private void UpdateTrayTooltip(LedgerStatus? status)
     {
-        var battery = status.Battery.Percent is { } percent ? $"{percent}%" : "—";
-        var rate = status.Battery.IsDischarging && status.Battery.DischargeWatts is { } discharge
-            ? $"+{discharge:0.0} W"
-            : status.Battery.IsCharging && status.Battery.ChargeWatts is { } charge
-                ? $"−{charge:0.0} W"
-                : "—";
-        _trayIcon.ToolTipText = $"WattLedger · {battery} · {rate}";
+        _preview?.Refresh(QuickPreview.From(status, _startupError is not null, _samplingError));
+        var text = TrayStatus.Describe(status, _startupError is not null, _samplingError);
+        if (_trayIcon.ToolTipText != text) _trayIcon.ToolTipText = text;
+        if (_trayStatus is not null && _trayStatus.Header != text) _trayStatus.Header = text;
     }
 
     private void Quit()

@@ -214,5 +214,11 @@
   "Productivity": "办公",
   "Games": "游戏",
   "System services": "系统服务",
-  "Other": "其他"
+  "Other": "其他",
+  "Quick preview": "快速预览",
+  "Last sample {0:HH:mm:ss}": "最近采样 {0:HH:mm:ss}",
+  "About {0:0.0} h remaining": "预计剩余 {0:0.0} 小时",
+  "About {0:0.0} h until full": "预计 {0:0.0} 小时充满",
+  "Close": "关闭",
+  "Sampling interrupted": "采样中断"
 }
