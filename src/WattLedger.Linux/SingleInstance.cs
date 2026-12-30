@@ -18,7 +18,7 @@ internal sealed class SingleInstance : IDisposable
         _ = ListenAsync(activate);
     }
 
-    public static SingleInstance? TryStart(Action activate)
+    public static SingleInstance? TryStart(Action activate, bool activateExisting = true)
     {
         var path = GetSocketPath();
         var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -35,7 +35,7 @@ internal sealed class SingleInstance : IDisposable
             try
             {
                 client.Connect(new UnixDomainSocketEndPoint(path));
-                client.Send(Encoding.UTF8.GetBytes("activate\n"));
+                if (activateExisting) client.Send(Encoding.UTF8.GetBytes("activate\n"));
                 return null;
             }
             catch (SocketException connectError) when (connectError.SocketErrorCode == SocketError.ConnectionRefused)
@@ -46,7 +46,7 @@ internal sealed class SingleInstance : IDisposable
                 try
                 {
                     confirmation.Connect(new UnixDomainSocketEndPoint(path));
-                    confirmation.Send(Encoding.UTF8.GetBytes("activate\n"));
+                    if (activateExisting) confirmation.Send(Encoding.UTF8.GetBytes("activate\n"));
                     return null;
                 }
                 catch (SocketException secondError) when (secondError.SocketErrorCode == SocketError.ConnectionRefused)

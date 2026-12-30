@@ -19,10 +19,10 @@ The chart toolbar keeps a Pan/Select selector, zoom out/in, Follow live and **Mo
 
 **Selection analysis** expands the manual From/To inputs and Calculate button. Selection statistics stay visible without opening it. Navigation instructions and the distinction between power-integrated ranges and capacity-calibrated ledger totals remain available as help.
 
-The toolbar groups **Quick preview**, **Application** and **Settings**. Application holds exports, the data folder, hide and quit. Settings groups appearance, start at login and application recording. Ctrl+, opens Settings and Escape returns to the dashboard.
+The sidebar separates **Overview**, **Applications** and **Sessions** from **Quick preview**, **Actions** and **Settings**. Actions includes export, settings, the data folder, hide and quit. Settings groups appearance, start at login and application recording. Ctrl+, opens Settings and Escape returns to the previous page.
 
 ## Focused validation
 
-Resource checks parse every English/Chinese composite format and compare placeholder indices. Preference checks cover persistence and preservation of other settings. A headless desktop check switches language on a populated chart and verifies labels, selected timestamps, viewport and startup-failure status. The Linux preview uses synthetic data; WPF is cross-built here and still needs native visual/device confirmation.
+Resource checks parse every English/Chinese composite format and compare placeholder indices. Preference checks cover persistence and preservation of other settings. A headless desktop check switches language on a populated chart and verifies labels, selected timestamps, viewport and startup-failure status. Both previews use synthetic data for offscreen rendering. Check native desktop positioning separately.
 
 ![Simplified Chinese compact Linux interface](desktop-overview.png)

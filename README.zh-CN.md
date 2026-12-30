@@ -247,21 +247,21 @@ MIT。参见 [LICENSE](LICENSE)。
 
 ## 按类别查看应用用量
 
-在「设置 → 隐私」中开启「记录应用用量」（默认关闭）。下一个整分钟后，运行 `wattledger apps-report --categories` 或在两端桌面的「今日应用」勾选「按类别汇总」。悬停可查看组内成员。汇总包含所有已记录的应用，不受 CPU 前八名限制。分类仅依据可执行文件名，未识别项归到「其他」。
+在「设置 → 隐私」中开启「记录应用用量」（默认关闭）。下一个整分钟后，运行 `wattledger apps-report --categories` 或在两端桌面的「应用用量」勾选「按类别汇总」。悬停可查看组内成员。两个视图都包含全部已记录应用。蓝条表示该行占今日已记录 CPU 时间的比例，计算时也包含缺少能耗读数的应用。分类仅依据可执行文件名，未识别项归到「其他」。
 
 桌面端使用 Windows Energy Meter 的 CPU 域或可读的 Linux powercap 计数器，按 CPU 时间占比估算 Wh。硬件不支持时仍能比较 CPU 时间。独立的命令行采集器 `wattledger watch --apps` 在两端都能记录 CPU 时间，仅在 Linux 上采集能耗。请勿对同一数据库同时运行两个采集器。横线表示没有估算，部分估算表示有采样时段未覆盖。这些数字不会加入实测电池总量。
 
 ## 托盘行为
 
-再次启动 WattLedger 可唤回已运行的窗口。两个桌面端的托盘菜单都展示最新电量和采样异常，Windows 仍可双击打开主窗口。Linux 仅在 StatusNotifier 确认存在托盘宿主后隐藏窗口。面板或总线消失时，隐藏的窗口会恢复。
+再次启动 WattLedger 可唤回已运行的窗口。两个桌面端的托盘菜单都展示最新电量和采样异常，支持单击的托盘宿主可直接打开预览，Windows 双击可返回主窗口。再次以 --tray 启动时，已运行的窗口保持原状。Linux 仅在 StatusNotifier 确认存在托盘宿主后隐藏窗口。面板或总线消失时，隐藏的窗口会恢复。
 
-在主界面或托盘菜单中选择「快速预览」。小窗跟随实时采样更新，不加载整份报告，也不会启动第二个采样器。按 Esc 关闭小窗，或选择「打开 WattLedger」返回主界面。
+从侧栏打开的「快速预览」可以保留在桌面上。从托盘打开的预览会在失去焦点时收起。小窗跟随实时采样更新，不加载整份报告，也不会启动第二个采样器。按 Esc 关闭小窗，或选择「打开 WattLedger」返回主界面。
 
 ## 设置
 
-点击工具栏的「设置」或按 **Ctrl+,**，即可调整外观、启动和隐私偏好。修改立即生效，按 Esc 或点「完成」可返回图表。导出与打开数据目录仍在「应用」菜单中。
+点击侧栏或托盘菜单的「设置」，或按 **Ctrl+,**，即可调整外观、启动和隐私偏好。修改立即生效，按 Esc 或点「完成」可返回上一个页面。导出与打开数据目录在「更多操作」中。窗口较窄时，侧栏自动折叠成图标。
 
-[Windows 设置](docs/settings-windows.png) · [Linux 设置](docs/settings-linux.png) · [快速预览](docs/quick-preview.png) · [能耗估算方法](docs/METHODOLOGY.md#8-application-usage-estimates)
+[Windows 概览](docs/overview-windows.png) · [应用用量](docs/applications.png) · [设计核对表](docs/desktop-design.md) · [Windows 设置](docs/settings-windows.png) · [Linux 设置](docs/settings-linux.png) · [快速预览](docs/quick-preview.png) · [能耗估算方法](docs/METHODOLOGY.md#8-application-usage-estimates)
 
 ### 登录时自动启动
 

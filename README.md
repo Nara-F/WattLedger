@@ -247,21 +247,21 @@ MIT. See [LICENSE](LICENSE).
 
 ## Usage by category
 
-Go to **Settings → Privacy → Record app usage** (off by default). After the next minute, use `wattledger apps-report --categories` or **Apps today → Group by category** on either desktop. Hover a group to inspect its members. Groups include every recorded app, even beyond the eight most CPU-active entries. Classification uses executable names only. Unrecognized names stay in Other.
+Go to **Settings → Privacy → Record app usage** (off by default). After the next minute, use `wattledger apps-report --categories` or **Applications → Group by category** on either desktop. Hover a group to inspect its members. Both views cover every recorded app. Bars show the fraction of today's recorded CPU time, including apps with no energy counters. Classification uses executable names only. Unrecognized names stay in Other.
 
 The desktop estimates Wh from the CPU domain of Windows Energy Meter or readable Linux powercap counters. When no supported counter is available, you can still compare CPU time. The separate CLI recorder `wattledger watch --apps` reads CPU time on both platforms and energy counters on Linux only. Do not run a second recorder against the same database. A dash means unavailable, and partial means some CPU windows lacked attribution. These estimates never add to measured battery totals.
 
 ## Tray behavior
 
-Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. Windows keeps double-click to open the dashboard. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
+Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. A primary click opens the live preview where the shell supports it. Double-click in Windows to open the main window. Repeating a background launch with --tray leaves the existing window alone. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
 
-Choose **Quick preview** from the dashboard or tray menu. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.
+Choose **Quick preview** from the sidebar for a persistent panel. A preview opened from the tray dismisses on focus loss. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.
 
 ## Settings
 
-Open **Settings** in the toolbar or press **Ctrl+,**. Appearance, startup and privacy changes take effect immediately. Press Escape or choose **Done** to return to your chart. Export and data folder actions stay in the **Application** menu.
+Open **Settings** in the sidebar or tray menu, or press **Ctrl+,**. Appearance, startup and privacy changes take effect immediately. Press Escape or choose **Done** to return to your previous page. Choose **Actions** to export or open the data folder. The sidebar collapses to icons on narrow windows.
 
-[Windows settings](docs/settings-windows.png) · [Linux settings](docs/settings-linux.png) · [Quick preview](docs/quick-preview.png) · [Attribution method](docs/METHODOLOGY.md#8-application-usage-estimates)
+[Windows overview](docs/overview-windows.png) · [Applications](docs/applications.png) · [Design checks](docs/desktop-design.md) · [Windows settings](docs/settings-windows.png) · [Linux settings](docs/settings-linux.png) · [Quick preview](docs/quick-preview.png) · [Attribution method](docs/METHODOLOGY.md#8-application-usage-estimates)
 
 ### Start at login
 

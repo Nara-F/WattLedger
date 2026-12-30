@@ -25,12 +25,15 @@ public sealed class SettingsPageTests
         var db = service.Database;
         db.Initialize();
         var start = new DateTimeOffset(DateTime.Today);
-        db.InsertAppCpuSamples([new(start, "firefox", 426, 3, 7), new(start, "chrome", 311, 4, 7), new(start, "code", 202, 2, 7)]);
+        db.InsertAppCpuSamples([new(start, "firefox", 426, 3, 7), new(start, "chrome", 311, 4, 7), new(start, "code", 202, 2, 7),
+            new(start, "spotify", 167, 1, 7), new(start, "slack", 98, 2, 7), new(start, "soffice", 68, 1, 7)]);
         db.InsertAppEnergySamples(
         [
             new(start, "chrome", 0.82, 311, "core", AppEnergyAttribution.ModelVersion, 7),
             new(start, "firefox", 1.25, 426, "core", AppEnergyAttribution.ModelVersion, 7),
-            new(start, "code", 0.56, 202, "core", AppEnergyAttribution.ModelVersion, 7)
+            new(start, "code", 0.56, 202, "core", AppEnergyAttribution.ModelVersion, 7),
+            new(start, "spotify", 0.45, 167, "core", AppEnergyAttribution.ModelVersion, 7),
+            new(start, "slack", 0.28, 98, "core", AppEnergyAttribution.ModelVersion, 7)
         ]);
         db.UpsertSession(new SessionRecord
         {
@@ -61,8 +64,8 @@ public sealed class SettingsPageTests
         }
         var window = new MainWindow(service, false, () => { }, monitorTrayHost: false, recordingPreference: preference)
         {
-            Width = 1040,
-            Height = 1040
+            Width = 1080,
+            Height = 800
         };
         try
         {
@@ -86,15 +89,39 @@ public sealed class SettingsPageTests
             });
             Dispatcher.UIThread.RunJobs();
             var chart = window.GetVisualDescendants().OfType<PowerChart>().Single();
+            Capture(window, "overview");
+            window.Width = 800;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            var overview = window.GetVisualDescendants().OfType<Button>().Single(x => x.Name == "OverviewButton");
+            Assert.True(overview.Bounds.Width < 68);
+            Assert.Equal("概览", Avalonia.Automation.AutomationProperties.GetName(overview));
+            Capture(window, "compact");
+            window.Width = 1080;
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(overview.Bounds.Width > 100);
+            Click("ApplicationsButton");
+            window.UpdateLayout();
+            Assert.False(chart.IsEffectivelyVisible);
             var group = window.GetVisualDescendants().OfType<CheckBox>().Single(x => x.Name == "GroupApps");
             group.IsChecked = true;
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "浏览器（2）");
-            Capture(window, "overview");
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text?.Contains('%') == true && text.Text.Contains('·'));
+            Capture(window, "applications");
+            Click("OpenSettings");
+            Click("CloseSettings");
+            Assert.True(group.IsEffectivelyVisible);
+            Click("SessionsButton");
+            window.UpdateLayout();
+            Capture(window, "sessions");
+            Click("OverviewButton");
+            window.UpdateLayout();
             void Click(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name)
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Click("OpenSettings");
-            window.Height = 630;
-            window.Width = 820;
+            window.Height = 680;
+            window.Width = 980;
             window.UpdateLayout();
             var recording = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(x => x.Name == "RecordAppUsage");
             Assert.False(recording.IsChecked);

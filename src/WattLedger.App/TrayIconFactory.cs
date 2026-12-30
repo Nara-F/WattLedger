@@ -8,33 +8,25 @@ internal static class TrayIconFactory
 {
     public static Icon Create()
     {
-        using var bitmap = new Bitmap(32, 32);
+        // Keep the native HICON and the Linux LedgerIcon on the same 64-unit grid.
+        using var bitmap = new Bitmap(64, 64);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.Clear(Color.Transparent);
 
-        using var body = RoundedRect(new Rectangle(5, 8, 20, 16), 4);
-        using var background = new SolidBrush(Color.FromArgb(24, 32, 42));
+        using var body = RoundedRect(new Rectangle(5, 5, 54, 54), 15);
+        using var background = new SolidBrush(Color.FromArgb(0x17, 0x23, 0x31));
         graphics.FillPath(background, body);
 
-        using var outline = new Pen(Color.FromArgb(225, 233, 242), 2);
-        graphics.DrawPath(outline, body);
-
-        using var terminal = new SolidBrush(Color.FromArgb(225, 233, 242));
-        graphics.FillRectangle(terminal, 25, 13, 3, 6);
-
-        using var level = new SolidBrush(Color.FromArgb(61, 220, 151));
-        graphics.FillRectangle(level, 8, 11, 14, 10);
-
-        using var bolt = new SolidBrush(Color.FromArgb(11, 13, 16));
+        using var bolt = new SolidBrush(Color.FromArgb(0x3D, 0xDC, 0x97));
         graphics.FillPolygon(bolt, new[]
         {
-            new PointF(17, 9),
-            new PointF(12, 18),
-            new PointF(16, 18),
-            new PointF(14, 24),
-            new PointF(21, 14),
-            new PointF(17, 14)
+            new PointF(38, 9),
+            new PointF(18, 35),
+            new PointF(30, 35),
+            new PointF(27, 55),
+            new PointF(47, 27),
+            new PointF(34, 27)
         });
 
         var handle = bitmap.GetHicon();

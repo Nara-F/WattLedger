@@ -17,7 +17,6 @@ internal sealed partial class MainWindow
     private readonly Button _removeStartup = new() { [!ContentControl.ContentProperty] = Localized("Disable start at login") };
     private readonly ToggleSwitch _recordApps = new() { Name = "RecordAppUsage" };
     private readonly TextBlock _settingsError = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brush("RedBrush") };
-    private Button? _settingsButton;
 
     private void OnSettingsKey(object? sender, KeyEventArgs args)
     {
@@ -31,24 +30,13 @@ internal sealed partial class MainWindow
 
     private void ShowSettings(bool show)
     {
-        _dashboard.IsVisible = !show;
-        _settings.IsVisible = show;
-        if (show)
-        {
-            UpdateStartup();
-            _themeSelector?.Focus();
-        }
-        else _settingsButton?.Focus();
+        Navigate(show ? Page.Settings : _previousPage);
+        if (show) _done.Focus();
+        else _navigation[_page].Focus();
     }
 
     private Control CreateSettings()
     {
-        var done = ActionButton("Done", () => ShowSettings(false));
-        done.Name = "CloseSettings";
-        done.Margin = new Thickness(0);
-        done.HorizontalAlignment = HorizontalAlignment.Right;
-        var title = ValueText("Settings", 26, "TextBrush");
-        var heading = new Grid { Children = { title, done } };
         _login.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Start at login"));
         _login.Bind(ToggleSwitch.OnContentProperty, Localized("On"));
         _login.Bind(ToggleSwitch.OffContentProperty, Localized("Off"));
@@ -90,11 +78,9 @@ internal sealed partial class MainWindow
         return new StackPanel
         {
             MaxWidth = 660,
-            Margin = new Thickness(20),
             Spacing = 12,
             Children =
             {
-                heading,
                 ValueText("Appearance", 14, "MutedBrush"),
                 PanelBorder(appearance),
                 ValueText("Startup", 14, "MutedBrush"),

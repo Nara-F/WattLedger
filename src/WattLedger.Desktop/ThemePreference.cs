@@ -52,9 +52,12 @@ public static class ThemePalette
 
     private static readonly IReadOnlyDictionary<string, string> Dark = new Dictionary<string, string>
     {
-        ["WindowBackgroundBrush"] = "#101012",
-        ["CardBrush"] = "#14181F",
-        ["CardAltBrush"] = "#10141A",
+        ["WindowBackgroundBrush"] = "#161618",
+        ["SidebarBrush"] = "#202023",
+        ["AccentButtonBrush"] = "#0069D9",
+        ["BatteryFillBrush"] = "#48D997",
+        ["CardBrush"] = "#242427",
+        ["CardAltBrush"] = "#1D1D20",
         ["BorderBrush"] = "#343438",
         ["TextBrush"] = "#F5F5F7",
         ["MutedBrush"] = "#ABABB4",
@@ -62,12 +65,12 @@ public static class ThemePalette
         ["OrangeBrush"] = "#FFB454",
         ["BlueBrush"] = "#5AA9FF",
         ["RedBrush"] = "#FF6B6B",
-        ["ButtonBrush"] = "#29292E",
+        ["ButtonBrush"] = "#343438",
         ["ButtonHoverBrush"] = "#36363C",
         ["ButtonPressedBrush"] = "#414149",
-        ["SelectionBrush"] = "#253C57",
-        ["RowHoverBrush"] = "#1B2633",
-        ["ChartGridBrush"] = "#263341",
+        ["SelectionBrush"] = "#234466",
+        ["RowHoverBrush"] = "#2D3036",
+        ["ChartGridBrush"] = "#3B3B40",
         ["ChartZeroBrush"] = "#687D94",
         ["ChartLabelBrush"] = "#ABABB4",
         ["ChartPowerBrush"] = "#3DDC97",
@@ -80,6 +83,9 @@ public static class ThemePalette
     private static readonly IReadOnlyDictionary<string, string> Light = new Dictionary<string, string>
     {
         ["WindowBackgroundBrush"] = "#F5F5F7",
+        ["SidebarBrush"] = "#E9EBF0",
+        ["AccentButtonBrush"] = "#0066D4",
+        ["BatteryFillBrush"] = "#22B573",
         ["CardBrush"] = "#FFFFFF",
         ["CardAltBrush"] = "#FAFAFC",
         ["BorderBrush"] = "#DFDFE4",

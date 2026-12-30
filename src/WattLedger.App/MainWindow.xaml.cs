@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -20,8 +22,14 @@ namespace WattLedger.App;
 
 public partial class MainWindow : Window
 {
+    public static readonly DependencyProperty IsSidebarCompactProperty = DependencyProperty.Register(
+        nameof(IsSidebarCompact), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
+
+    public bool IsSidebarCompact => (bool)GetValue(IsSidebarCompactProperty);
+
     private readonly WattLedgerService _service;
     private readonly MainViewModel _viewModel;
+    private Button _lastPage;
     private readonly RecordingPreference _recordingPreference = new();
     private DispatcherTimer? _liveTimer;
     private DispatcherTimer? _reportTimer;
@@ -51,6 +59,17 @@ public partial class MainWindow : Window
         _service.SetAppRecording(recording);
         _viewModel = new MainViewModel(service);
         DataContext = _viewModel;
+        BrandBolt.Data = Geometry.Parse(DesktopGlyphs.Bolt);
+        OverviewButton.Tag = Geometry.Parse(DesktopGlyphs.Overview);
+        ApplicationsButton.Tag = Geometry.Parse(DesktopGlyphs.Applications);
+        SessionsButton.Tag = Geometry.Parse(DesktopGlyphs.Sessions);
+        PreviewButton.Tag = Geometry.Parse(DesktopGlyphs.Preview);
+        ActionsButton.Tag = Geometry.Parse(DesktopGlyphs.Actions);
+        SettingsButton.Tag = Geometry.Parse(DesktopGlyphs.Settings);
+        _lastPage = OverviewButton;
+        ShowPage(OverviewButton);
+        BatteryMark.Update(null, false);
+        _viewModel.BatteryUpdated += BatteryMark.Update;
         UpdatePreferenceSelectors();
         SetChartMode(Chart.InteractionMode);
         AppText.LanguageChanged += OnLanguageChanged;
@@ -62,8 +81,10 @@ public partial class MainWindow : Window
         };
 
         var workArea = SystemParameters.WorkArea;
-        Width = Math.Min(1120, Math.Max(960, workArea.Width - 40));
-        Height = Math.Min(1000, Math.Max(640, workArea.Height - 40));
+        Width = Math.Clamp(workArea.Width - 40, MinWidth, 1120);
+        Height = Math.Clamp(workArea.Height - 40, MinHeight, 1000);
+        UpdateSidebar(Width);
+        SizeChanged += (_, args) => UpdateSidebar(args.NewSize.Width);
 
         using (var icon = TrayIconFactory.Create())
         {
@@ -73,14 +94,31 @@ public partial class MainWindow : Window
                 BitmapSizeOptions.FromEmptyOptions());
         }
 
-        _viewModel.ChartUpdated += (_, _) => { Chart.Samples = _viewModel.ChartSamples; };
+        _viewModel.ChartUpdated += (_, _) =>
+        {
+            Chart.Samples = _viewModel.ChartSamples;
+            UpdateChartRange();
+        };
         Chart.SelectionChanged += (_, _) => { _selectionError = null; UpdateSelectionSummary(); };
         Chart.ViewChanged += (_, _) => UpdateChartRange();
+        UpdateChartRange();
+        UpdateSelectionSummary();
         IsVisibleChanged += (_, _) => RefreshIfVisible();
         StateChanged += (_, _) => RefreshIfVisible();
         Loaded += OnLoaded;
         Activated += (_, _) => UpdateAutostartButton();
         Closing += OnClosing;
+    }
+
+    private void UpdateSidebar(double width)
+    {
+        if (width <= 0) return;
+        var compact = width < 940;
+        if (compact == IsSidebarCompact) return;
+        SetValue(IsSidebarCompactProperty, compact);
+        SidebarColumn.Width = new GridLength(compact ? 68 : 192);
+        BrandCaption.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        PageContent.Margin = compact ? new Thickness(16, 18, 16, 18) : new Thickness(26, 22, 26, 26);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -112,6 +150,7 @@ public partial class MainWindow : Window
     {
         UpdateTitleBarTheme();
         _viewModel.RefreshTheme();
+        BatteryMark.InvalidateVisual();
         DrawChart();
     }
 
@@ -244,13 +283,31 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings(true);
+    internal void OpenSettings() => ShowSettings(true);
+    private void Settings_Click(object sender, RoutedEventArgs e) => OpenSettings();
     private void Done_Click(object sender, RoutedEventArgs e) => ShowSettings(false);
+
+    private void Navigate_Click(object sender, RoutedEventArgs e) => ShowPage((Button)sender);
+
+    private void ShowPage(Button selected)
+    {
+        if (selected != SettingsButton) _lastPage = selected;
+        PageHeading.SetBinding(TextBlock.TextProperty, new Binding(nameof(Button.Content)) { Source = selected });
+        void ActivatePage(Button button, FrameworkElement content)
+        {
+            Selector.SetIsSelected(button, button == selected);
+            content.Visibility = button == selected ? Visibility.Visible : Visibility.Collapsed;
+        }
+        ActivatePage(OverviewButton, DashboardPage);
+        ActivatePage(ApplicationsButton, ApplicationsPage);
+        ActivatePage(SessionsButton, SessionsPage);
+        ActivatePage(SettingsButton, SettingsPage);
+        DoneButton.Visibility = SettingsPage.Visibility;
+    }
 
     private void ShowSettings(bool open)
     {
-        DashboardPage.Visibility = DashboardActions.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
-        SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        ShowPage(open ? SettingsButton : _lastPage);
         if (open)
         {
             UpdateAutostartButton();
@@ -259,7 +316,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            SettingsButton.Focus();
+            _lastPage.Focus();
             RefreshIfVisible();
         }
     }
@@ -443,6 +500,7 @@ public partial class MainWindow : Window
     }
     private void UpdateSelectionSummary()
     {
+        SelectionSummary.Visibility = _selectionError is null && Chart.Selection is null ? Visibility.Collapsed : Visibility.Visible;
         if (_selectionError is not null) { SelectionSummary.Text = Get(_selectionError); return; }
         if (Chart.Selection is not { } stats)
         {
@@ -470,7 +528,7 @@ public partial class MainWindow : Window
             !TimeOnly.TryParseExact(SelectionEnd.Text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out var end) || end <= start)
         {
             _selectionError = "Enter two times as HH:mm or HH:mm:ss, with the end after the start. Both times must stay within the same day; ranges crossing midnight are not supported.";
-            SelectionSummary.Text = Get(_selectionError);
+            UpdateSelectionSummary();
             return;
         }
         var date = Chart.Samples.Count > 0 ? DateOnly.FromDateTime(Chart.Samples[0].Timestamp.LocalDateTime) : DateOnly.FromDateTime(DateTime.Today);
@@ -479,7 +537,7 @@ public partial class MainWindow : Window
         if (Chart.Samples.Count == 0 || to < Chart.Samples[0].Timestamp || from > Chart.Samples[^1].Timestamp)
         {
             _selectionError = "Choose a range that overlaps today's recorded samples.";
-            SelectionSummary.Text = Get(_selectionError);
+            UpdateSelectionSummary();
             return;
         }
         Chart.SelectRange(from, to);

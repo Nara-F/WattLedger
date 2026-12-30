@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using System.Diagnostics;
+using System.Net.Sockets;
 using WattLedger.Core.Engine;
 using WattLedger.Linux;
 
@@ -131,6 +132,17 @@ public sealed class LinuxDesktopTests
 
             owner.Dispose();
             Assert.False(File.Exists(endpoint));
+
+            // A repeated --tray launch should connect to the owner but send no
+            // activation command. Read the socket directly to avoid a timing assertion.
+            using var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            listener.Bind(new UnixDomainSocketEndPoint(endpoint));
+            listener.Listen(1);
+            Assert.Null(SingleInstance.TryStart(() => { }, activateExisting: false));
+            Assert.True(listener.Poll(TimeSpan.FromSeconds(2), SelectMode.SelectRead));
+            using var silent = listener.Accept();
+            silent.ReceiveTimeout = 2000;
+            Assert.Equal(0, silent.Receive(new byte[16]));
         }
         finally
         {

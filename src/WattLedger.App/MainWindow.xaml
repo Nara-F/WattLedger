@@ -5,49 +5,49 @@
         Title="WattLedger"
         Height="800"
         Width="1120"
-        MinHeight="640"
-        MinWidth="960"
+        MinHeight="560"
+        MinWidth="780"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI"
         TextOptions.TextFormattingMode="Display">
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <Grid Grid.Row="0" Margin="20">
-            <StackPanel>
-                <TextBlock Text="WattLedger" Style="{StaticResource TitleText}" />
-                <TextBlock Text="{local:Translate Text=&quot;Local-first battery energy journal&quot;}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-            </StackPanel>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarColumn" Width="192" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                <Border Margin="0,0,16,0" VerticalAlignment="Center"
-                        Background="{DynamicResource CardBrush}"
-                        BorderBrush="{DynamicResource BorderBrush}"
-                        BorderThickness="1"
-                        CornerRadius="20"
-                        Padding="14,7">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="8" Height="8" Fill="{Binding StateBrush}" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding StateText}"
-                                   FontSize="12"
-                                   FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextBrush}"
-                                   VerticalAlignment="Center" />
+        <Border Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,1,0" Padding="12,26,12,18">
+            <DockPanel LastChildFill="False">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="8,0,0,30">
+                        <Border Width="28" Height="28" CornerRadius="8" Background="#172331">
+                            <Path x:Name="BrandBolt" Width="16" Height="20" Stretch="Uniform" Fill="#3DDC97" />
+                        </Border>
+                        <TextBlock x:Name="BrandCaption" Text="WattLedger" Style="{StaticResource TitleText}" FontSize="17"
+                                   Margin="9,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                </Border>
-                <StackPanel x:Name="DashboardActions" Orientation="Horizontal">
-                    <Button Content="{local:Translate Text=&quot;Quick preview&quot;}" Click="Preview_Click" />
-                    <Button Content="{local:Translate Text=Application}" Click="OpenMenu_Click">
+                    <Button x:Name="OverviewButton" Style="{StaticResource SidebarAction}"
+                            Content="{local:Translate Text=Overview}" Click="Navigate_Click" />
+                    <Button x:Name="ApplicationsButton" Style="{StaticResource SidebarAction}"
+                            Content="{local:Translate Text=Applications}" Click="Navigate_Click" />
+                    <Button x:Name="SessionsButton" Style="{StaticResource SidebarAction}"
+                            Content="{local:Translate Text=Sessions}" Click="Navigate_Click" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                    <Button x:Name="PreviewButton" Style="{StaticResource SidebarAction}"
+                            Content="{local:Translate Text=&quot;Quick preview&quot;}" Click="Preview_Click" />
+                    <Button x:Name="ActionsButton" Style="{StaticResource SidebarAction}"
+                            Content="{local:Translate Text=Actions}" Click="OpenMenu_Click">
                         <Button.ContextMenu>
                             <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">
                                 <MenuItem Header="{local:Translate Text=&quot;Export CSV&quot;}" Click="ExportCsv_Click" />
                                 <MenuItem Header="{local:Translate Text=&quot;Export report&quot;}" Click="ExportReport_Click" />
                                 <MenuItem Header="{local:Translate Text=&quot;Export JSON&quot;}" Click="ExportJson_Click" />
                                 <Separator />
+                                <MenuItem Header="{local:Translate Text=Settings}" Click="Settings_Click" InputGestureText="Ctrl+," />
                                 <MenuItem Header="{local:Translate Text=&quot;Open data folder&quot;}" Click="OpenData_Click" />
                                 <MenuItem Header="{local:Translate Text=&quot;Hide to tray&quot;}" Click="Hide_Click" />
                                 <Separator />
@@ -55,248 +55,340 @@
                             </ContextMenu>
                         </Button.ContextMenu>
                     </Button>
-                    <Button x:Name="SettingsButton" Content="{local:Translate Text=Settings}" Click="Settings_Click"
-                            Margin="0" AutomationProperties.AcceleratorKey="Ctrl+," />
+                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="10,10" />
+                    <Button x:Name="SettingsButton" Style="{StaticResource SidebarAction}"
+                            Content="{local:Translate Text=Settings}" Click="Settings_Click"
+                            AutomationProperties.AcceleratorKey="Ctrl+," />
                 </StackPanel>
-            </StackPanel>
-        </Grid>
+            </DockPanel>
+        </Border>
 
-        <ScrollViewer Grid.Row="1" x:Name="DashboardPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="20,0,20,20">
-                <Border Style="{StaticResource Card}" Padding="0,20">
-                    <UniformGrid Columns="4">
-                        <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}" Padding="20,0">
-                            <StackPanel>
-                                <TextBlock Text="{local:Translate Text=&quot;LIVE POWER&quot;}" Style="{StaticResource MetricLabel}" />
-                                <TextBlock Text="{Binding PowerText}" Style="{StaticResource MetricValue}" Foreground="{Binding PowerBrush}" Margin="0,6,0,0" />
-                                <TextBlock Text="{Binding PowerDetailText}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Border>
+        <Grid Grid.Column="1" x:Name="PageContent" Margin="26,22,26,26">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,22">
+                <Button x:Name="DoneButton" DockPanel.Dock="Right" Content="{local:Translate Text=Done}"
+                        Click="Done_Click" Margin="16,0,0,0" MinWidth="76" AutomationProperties.AcceleratorKey="Esc" />
+                <TextBlock x:Name="PageHeading" DockPanel.Dock="Left" Style="{StaticResource TitleText}" VerticalAlignment="Center" />
+                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="20,0,0,0">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Ellipse Width="8" Height="8" Fill="{Binding StateBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding StateText}" FontWeight="SemiBold" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding StatusText}" Style="{StaticResource SubtleText}" TextAlignment="Right"
+                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding StatusText}" />
+                </StackPanel>
+            </DockPanel>
 
-                        <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}" Padding="20,0">
-                            <StackPanel>
-                                <TextBlock Text="{local:Translate Text=&quot;BATTERY&quot;}" Style="{StaticResource MetricLabel}" />
-                                <TextBlock Text="{Binding BatteryText}" Style="{StaticResource MetricValue}" Margin="0,6,0,0" />
+            <ScrollViewer Grid.Row="1" x:Name="DashboardPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource Card}" Padding="24,20">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.45*" />
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                    <StackPanel Orientation="Horizontal">
+                                        <local:BatteryGlyph x:Name="BatteryMark" Width="68" Height="36" VerticalAlignment="Center"
+                                                            AutomationProperties.Name="{local:Translate Text=&quot;Battery level&quot;}" />
+                                        <TextBlock Text="{Binding BatteryText}" Style="{StaticResource MetricValue}"
+                                                   FontSize="42" Margin="12,0,0,0" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Viewbox>
+                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                                    <Run Text="{Binding TimeLeftText, Mode=OneWay}" FontWeight="SemiBold" />
+                                    <Run Text="{Binding TimeLeftDetailText, Mode=OneWay}" />
+                                </TextBlock>
                                 <TextBlock Text="{Binding BatteryDetailText}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
                             </StackPanel>
-                        </Border>
-
-                        <Border BorderThickness="0,0,1,0" BorderBrush="{DynamicResource BorderBrush}" Padding="20,0">
-                            <StackPanel>
-                                <TextBlock Text="{local:Translate Text=&quot;TIME LEFT&quot;}" Style="{StaticResource MetricLabel}" />
-                                <TextBlock Text="{Binding TimeLeftText}" Style="{StaticResource MetricValue}" Foreground="{DynamicResource BlueBrush}" Margin="0,6,0,0" />
-                                <TextBlock Text="{Binding TimeLeftDetailText}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Border>
-
-                        <Border Padding="20,0">
-                            <StackPanel>
-                                <TextBlock Text="{local:Translate Text=&quot;TODAY&quot;}" Style="{StaticResource MetricLabel}" />
-                                <TextBlock Text="{Binding TodayEnergyText}" Style="{StaticResource MetricValue}" Foreground="{DynamicResource GreenBrush}" Margin="0,6,0,0" />
+                            <Border Grid.Column="1" BorderThickness="1,0" BorderBrush="{DynamicResource BorderBrush}" Padding="20,0">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{local:Translate Text=&quot;Live power&quot;}" Style="{StaticResource MetricLabel}" />
+                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,5,0,0">
+                                        <TextBlock Text="{Binding PowerText}" Style="{StaticResource MetricValue}"
+                                                   Foreground="{Binding PowerBrush}" />
+                                    </Viewbox>
+                                    <TextBlock Text="{Binding PowerDetailText}" Style="{StaticResource SubtleText}"
+                                               Margin="0,4,0,0" MaxHeight="51" TextTrimming="CharacterEllipsis" ToolTip="{Binding PowerDetailText}" />
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0">
+                                <TextBlock Text="{local:Translate Text=Today}" Style="{StaticResource MetricLabel}" />
+                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,5,0,0">
+                                    <TextBlock Text="{Binding TodayEnergyText}" Style="{StaticResource MetricValue}" />
+                                </Viewbox>
                                 <TextBlock Text="{Binding TodayDetailText}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
                             </StackPanel>
-                        </Border>
-                    </UniformGrid>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                    <StackPanel>
-                        <TextBlock Text="{local:Translate Text=&quot;Power &amp; battery · today&quot;}" Style="{StaticResource SectionTitle}"
-                                   ToolTip="{local:Translate Text=&quot;Power: + discharge / − charging · blue dashed line: battery %&quot;}" />
-                        <WrapPanel Margin="0,8,0,0">
-                            <ComboBox x:Name="ChartModeSelector" Width="150" Margin="0,0,8,0" VerticalAlignment="Center"
-                                      SelectedValuePath="Tag" SelectionChanged="ChartModeSelector_SelectionChanged"
-                                      AutomationProperties.Name="{local:Translate Text=&quot;Chart interaction mode&quot;}"
-                                      ToolTip="{local:Translate Text=&quot;Drag to pan · Select points to measure · wheel to zoom · horizontal scroll / arrow keys to pan&quot;}">
-                                <ComboBoxItem Tag="Pan" Content="{local:Translate Text=Pan}" />
-                                <ComboBoxItem Tag="Select" Content="{local:Translate Text=&quot;Select points&quot;}" />
-                            </ComboBox>
-                            <Button Content="−" ToolTip="{local:Translate Text=&quot;Zoom out&quot;}" Click="ZoomOut_Click" />
-                            <Button Content="+" ToolTip="{local:Translate Text=&quot;Zoom in&quot;}" Click="ZoomIn_Click" />
-                            <Button x:Name="FollowButton" Content="{local:Translate Text=&quot;Follow live&quot;}" Click="FollowLive_Click" />
-                            <Button Content="{local:Translate Text=More…}" Click="OpenMenu_Click"
-                                    AutomationProperties.Name="{local:Translate Text=&quot;Chart actions&quot;}">
-                                <Button.ContextMenu>
-                                    <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">
-                                        <MenuItem x:Name="EarlierMenuItem" Header="{local:Translate Text=&quot;← Earlier&quot;}" InputGestureText="←" Click="Earlier_Click" />
-                                        <MenuItem x:Name="LaterMenuItem" Header="{local:Translate Text=&quot;Later →&quot;}" InputGestureText="→" Click="Later_Click" />
-                                        <Separator />
-                                        <MenuItem Header="{local:Translate Text=&quot;Fit today&quot;}" InputGestureText="Home" Click="ResetChart_Click" />
-                                        <MenuItem Header="{local:Translate Text=&quot;Fit selection&quot;}" Click="FitSelection_Click" />
-                                        <MenuItem Header="{local:Translate Text=&quot;Clear selection&quot;}" InputGestureText="Esc" Click="ClearSelection_Click" />
-                                    </ContextMenu>
-                                </Button.ContextMenu>
-                            </Button>
-                        </WrapPanel>
-                        <TextBlock x:Name="ChartRange" Style="{StaticResource SubtleText}" Margin="0,6,0,0" />
-                        <local:PowerChart x:Name="Chart" Height="210" Margin="0,4,0,0" />
-                        <TextBlock x:Name="SelectionSummary" Text="{local:Translate Text=&quot;No selection&quot;}"
-                                   Style="{StaticResource SubtleText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                   ToolTip="{local:Translate Text=&quot;Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration.&quot;}" />
-                        <Expander Header="{local:Translate Text=&quot;Selection analysis&quot;}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
-                            <StackPanel Margin="0,6,0,0">
-                                <TextBlock Text="{local:Translate Text=&quot;Choose Select points and drag, or enter two times to calculate a range.&quot;}"
-                                           Style="{StaticResource SubtleText}" Margin="0,0,0,6" />
-                                <WrapPanel>
-                                    <TextBlock Text="{local:Translate Text=&quot;From&quot;}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBox x:Name="SelectionStart" Width="85" Padding="6,4" Margin="0,0,12,0" ToolTip="{local:Translate Text=&quot;Selection start: HH:mm:ss&quot;}" AutomationProperties.Name="{local:Translate Text=&quot;Selection start time&quot;}" />
-                                    <TextBlock Text="{local:Translate Text=&quot;To&quot;}" VerticalAlignment="Center" Margin="0,0,6,0" />
-                                    <TextBox x:Name="SelectionEnd" Width="85" Padding="6,4" Margin="0,0,12,0" ToolTip="{local:Translate Text=&quot;Selection end: HH:mm:ss&quot;}" AutomationProperties.Name="{local:Translate Text=&quot;Selection end time&quot;}" />
-                                    <Button Content="{local:Translate Text=&quot;Calculate&quot;}" Click="CalculateSelection_Click" />
-                                </WrapPanel>
-                            </StackPanel>
-                        </Expander>
-                    </StackPanel>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
-                        <Grid>
-                            <TextBlock Text="{local:Translate Text=&quot;Today's ledger&quot;}" Style="{StaticResource SectionTitle}" />
-                            <TextBlock Text="{Binding StatusText}"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       Style="{StaticResource SubtleText}" />
                         </Grid>
-
-                        <DataGrid x:Name="SessionsGrid" Height="190"
-                                  Grid.Row="1"
-                                  Margin="0,8,0,0"
-                                  ItemsSource="{Binding Sessions}">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;START&quot;}" Binding="{Binding Start}" Width="90" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;END&quot;}" Binding="{Binding End}" Width="90" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;STATE&quot;}" Binding="{Binding State}" Width="*" MinWidth="140" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;DURATION&quot;}" Binding="{Binding Duration}" Width="110" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;BATTERY&quot;}" Binding="{Binding Battery}" Width="130" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;ENERGY&quot;}" Binding="{Binding Energy}" Width="100" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;AVG W&quot;}" Binding="{Binding Average}" Width="90" />
-                            </DataGrid.Columns>
-                        </DataGrid>
-                    </Grid>
-                </Border>
-
-                <Border Style="{StaticResource Card}" Margin="0,16,0,0">
-                    <Grid>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-
+                    </Border>
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,18,0,0">
                         <Grid>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{local:Translate Text=&quot;Apps today&quot;}" Style="{StaticResource SectionTitle}" />
-                                <CheckBox Margin="16,0,0,0" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
-                                          Content="{local:Translate Text=&quot;Group by category&quot;}" IsChecked="{Binding GroupByCategory}" />
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <DockPanel>
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <ComboBox x:Name="ChartModeSelector" Width="126" Margin="0,0,8,0" VerticalAlignment="Center"
+                                              SelectedValuePath="Tag" SelectionChanged="ChartModeSelector_SelectionChanged"
+                                              AutomationProperties.Name="{local:Translate Text=&quot;Chart interaction mode&quot;}"
+                                              ToolTip="{local:Translate Text=&quot;Drag to pan · Select points to measure · wheel to zoom · horizontal scroll / arrow keys to pan&quot;}">
+                                        <ComboBoxItem Tag="Pan" Content="{local:Translate Text=Pan}" />
+                                        <ComboBoxItem Tag="Select" Content="{local:Translate Text=&quot;Select points&quot;}" />
+                                    </ComboBox>
+                                    <Button Content="−" Padding="10,5" ToolTip="{local:Translate Text=&quot;Zoom out&quot;}" Click="ZoomOut_Click"
+                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom out&quot;}" />
+                                    <Button Content="+" Padding="10,5" ToolTip="{local:Translate Text=&quot;Zoom in&quot;}" Click="ZoomIn_Click"
+                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom in&quot;}" />
+                                    <Button x:Name="FollowButton" Content="{local:Translate Text=&quot;Follow live&quot;}" Padding="10,5" Click="FollowLive_Click" />
+                                    <Button Content="•••" Padding="10,5" Margin="0" Click="OpenMenu_Click"
+                                            ToolTip="{local:Translate Text=&quot;Chart actions&quot;}"
+                                            AutomationProperties.Name="{local:Translate Text=&quot;Chart actions&quot;}">
+                                        <Button.ContextMenu>
+                                            <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">
+                                                <MenuItem x:Name="EarlierMenuItem" Header="{local:Translate Text=&quot;← Earlier&quot;}" InputGestureText="←" Click="Earlier_Click" />
+                                                <MenuItem x:Name="LaterMenuItem" Header="{local:Translate Text=&quot;Later →&quot;}" InputGestureText="→" Click="Later_Click" />
+                                                <Separator />
+                                                <MenuItem Header="{local:Translate Text=&quot;Fit today&quot;}" InputGestureText="Home" Click="ResetChart_Click" />
+                                                <MenuItem Header="{local:Translate Text=&quot;Fit selection&quot;}" Click="FitSelection_Click" />
+                                                <MenuItem Header="{local:Translate Text=&quot;Clear selection&quot;}" InputGestureText="Esc" Click="ClearSelection_Click" />
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
+                                    <TextBlock Text="{local:Translate Text=&quot;Power &amp; battery · today&quot;}"
+                                               Style="{StaticResource SectionTitle}" TextWrapping="Wrap"
+                                               ToolTip="{local:Translate Text=&quot;Power: + discharge / − charging · blue dashed line: battery %&quot;}" />
+                                    <WrapPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,14,0">
+                                            <Line X2="22" Y1="2" Y2="2" Height="4" VerticalAlignment="Center"
+                                                  Stroke="{DynamicResource ChartPowerBrush}" StrokeThickness="2.2" />
+                                            <TextBlock Text="{local:Translate Text=&quot;Power (W)&quot;}" Margin="6,0,0,0"
+                                                       AutomationProperties.Name="{local:Translate Text=&quot;Power (W)&quot;}"
+                                                       Style="{StaticResource SubtleText}" />
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                                            <Line X2="22" Y1="2" Y2="2" Height="4" VerticalAlignment="Center"
+                                                  Stroke="{DynamicResource ChartBatteryBrush}" StrokeThickness="1.6" StrokeDashArray="2,2" />
+                                            <TextBlock Text="{local:Translate Text=&quot;Battery (%)&quot;}" Margin="6,0,0,0"
+                                                       AutomationProperties.Name="{local:Translate Text=&quot;Battery (%)&quot;}"
+                                                       Style="{StaticResource SubtleText}" />
+                                        </StackPanel>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </DockPanel>
+                            <local:PowerChart Grid.Row="1" x:Name="Chart" MinHeight="218" Margin="0,12,0,6"
+                                              AutomationProperties.Name="{local:Translate Text=&quot;Power &amp; battery · today&quot;}"
+                                              AutomationProperties.HelpText="{local:Translate Text=&quot;Power: + discharge / − charging · blue dashed line: battery %&quot;}" />
+                            <StackPanel Grid.Row="2">
+                                <TextBlock x:Name="ChartRange" Style="{StaticResource SubtleText}" />
+                                <TextBlock x:Name="SelectionSummary" Text="{local:Translate Text=&quot;No selection&quot;}"
+                                           Style="{StaticResource SubtleText}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           ToolTip="{local:Translate Text=&quot;Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration.&quot;}" />
+                                <Expander Header="{local:Translate Text=&quot;Selection analysis&quot;}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
+                                    <StackPanel Margin="0,6,0,0">
+                                        <TextBlock Text="{local:Translate Text=&quot;Choose Select points and drag, or enter two times to calculate a range.&quot;}"
+                                                   Style="{StaticResource SubtleText}" Margin="0,0,0,6" />
+                                        <WrapPanel>
+                                            <TextBlock Text="{local:Translate Text=&quot;From&quot;}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBox x:Name="SelectionStart" Width="85" Padding="6,4" Margin="0,0,12,0" ToolTip="{local:Translate Text=&quot;Selection start: HH:mm:ss&quot;}" AutomationProperties.Name="{local:Translate Text=&quot;Selection start time&quot;}" />
+                                            <TextBlock Text="{local:Translate Text=&quot;To&quot;}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                            <TextBox x:Name="SelectionEnd" Width="85" Padding="6,4" Margin="0,0,12,0" ToolTip="{local:Translate Text=&quot;Selection end: HH:mm:ss&quot;}" AutomationProperties.Name="{local:Translate Text=&quot;Selection end time&quot;}" />
+                                            <Button Content="{local:Translate Text=&quot;Calculate&quot;}" Click="CalculateSelection_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Expander>
                             </StackPanel>
-                            <TextBlock Text="{local:Translate Text=&quot;Resource usage; energy values are model estimates.&quot;}"
-                                       HorizontalAlignment="Right"
-                                       VerticalAlignment="Center"
-                                       Style="{StaticResource SubtleText}" />
                         </Grid>
+                    </Border>
+                </Grid>
+            </ScrollViewer>
 
-                        <DataGrid x:Name="AppsGrid" Height="150"
-                                  Grid.Row="1"
-                                  Margin="0,8,0,0"
-                                  ItemsSource="{Binding Apps}">
-                            <DataGrid.RowStyle>
-                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                                    <Setter Property="ToolTip" Value="{Binding Details}" />
-                                </Style>
-                            </DataGrid.RowStyle>
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;App / category&quot;}" Binding="{Binding Name}" Width="*" MinWidth="200" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;CPU time&quot;}" Binding="{Binding Cpu}" Width="120" />
-                                <DataGridTextColumn Header="{local:Translate Text=&quot;Est. energy&quot;}" Binding="{Binding Energy}" Width="330" />
-                            </DataGrid.Columns>
-                        </DataGrid>
-                        <Button Grid.Row="1" Content="{local:Translate Text=&quot;Turn on app recording in Settings to see usage here.&quot;}"
-                                HorizontalAlignment="Center" VerticalAlignment="Center" Click="Settings_Click">
-                            <Button.Style>
-                                <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <MultiDataTrigger>
-                                            <MultiDataTrigger.Conditions>
-                                                <Condition Binding="{Binding ElementName=AppsGrid, Path=HasItems}" Value="False" />
-                                                <Condition Binding="{Binding ElementName=RecordAppUsage, Path=IsChecked}" Value="False" />
-                                            </MultiDataTrigger.Conditions>
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </MultiDataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Button.Style>
-                        </Button>
-                    </Grid>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
-
-        <ScrollViewer Grid.Row="1" x:Name="SettingsPage" Visibility="Collapsed"
-                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="20,0,20,20" MaxWidth="660">
-                <DockPanel Margin="0,0,0,20">
-                    <Button x:Name="DoneButton" Content="{local:Translate Text=Done}" Click="Done_Click"
-                            Margin="0" MinWidth="84" DockPanel.Dock="Right" AutomationProperties.AcceleratorKey="Esc" />
-                    <TextBlock Text="{local:Translate Text=Settings}" Style="{StaticResource TitleText}" VerticalAlignment="Center" />
-                </DockPanel>
-                <TextBlock Text="{local:Translate Text=Appearance}" Style="{StaticResource SectionTitle}" Margin="4,0,0,8" />
-                <Border Style="{StaticResource Card}" Padding="20,14">
-                    <StackPanel>
-                        <DockPanel>
-                            <ComboBox x:Name="ThemeSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
-                                      SelectedValuePath="Value" SelectionChanged="ThemeSelector_SelectionChanged"
-                                      AutomationProperties.Name="{local:Translate Text=&quot;Color theme&quot;}"
-                                      ToolTip="{local:Translate Text=&quot;System follows the Windows app appearance&quot;}" />
-                            <TextBlock Text="{local:Translate Text=Theme}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12" />
-                        <DockPanel>
-                            <ComboBox x:Name="LanguageSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
-                                      SelectedValuePath="Value" SelectionChanged="LanguageSelector_SelectionChanged"
-                                      AutomationProperties.Name="{local:Translate Text=Language}" />
-                            <TextBlock Text="{local:Translate Text=Language}" VerticalAlignment="Center" />
-                        </DockPanel>
-                    </StackPanel>
-                </Border>
-
-                <TextBlock Text="{local:Translate Text=Startup}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                <Border Style="{StaticResource Card}" Padding="20,14">
-                    <DockPanel>
-                        <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                            <CheckBox x:Name="LoginSwitch" Click="LoginSwitch_Click" Style="{StaticResource PreferenceSwitch}"
-                                      AutomationProperties.Name="{local:Translate Text=&quot;Start at login&quot;}" />
-                            <Button x:Name="AutostartButton" Click="Autostart_Click" Margin="0" />
-                            <Button x:Name="RemoveStartup" Content="{local:Translate Text=&quot;Disable start at login&quot;}"
-                                    Click="RemoveStartup_Click" Visibility="Collapsed" Margin="0,6,0,0" />
-                        </StackPanel>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-                            <TextBlock Text="{local:Translate Text=&quot;Start at login&quot;}" />
-                            <TextBlock Text="{local:Translate Text=&quot;Start in the tray after signing in.&quot;}"
+            <Border Grid.Row="1" x:Name="ApplicationsPage" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Margin="0,0,0,10">
+                        <CheckBox DockPanel.Dock="Right" Margin="16,0,0,0" Foreground="{DynamicResource TextBrush}"
+                                  VerticalAlignment="Center" Content="{local:Translate Text=&quot;Group by category&quot;}"
+                                  IsChecked="{Binding GroupByCategory}" />
+                        <StackPanel>
+                            <TextBlock Text="{local:Translate Text=&quot;Apps today&quot;}" Style="{StaticResource SectionTitle}" />
+                            <TextBlock Text="{local:Translate Text=&quot;Shares use all recorded CPU time. A dash means no energy estimate.&quot;}"
                                        Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
                         </StackPanel>
                     </DockPanel>
-                </Border>
+                    <DataGrid x:Name="AppsGrid" RowHeight="52"
+                              Grid.Row="1"
+                              Margin="0,8,0,0"
+                              ItemsSource="{Binding Apps}">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                <Setter Property="ToolTip" Value="{Binding Details}" />
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;App / category&quot;}" Binding="{Binding Name}" Width="*" MinWidth="200" />
+                            <DataGridTemplateColumn Header="{local:Translate Text=&quot;CPU time · share&quot;}" Width="1.1*" MinWidth="162" SortMemberPath="Share">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,16,0">
+                                            <TextBlock Text="{Binding Cpu}" />
+                                            <Border Height="4" Background="{DynamicResource BorderBrush}" CornerRadius="2" Margin="0,6,0,0">
+                                                <Border Background="{DynamicResource BlueBrush}" CornerRadius="2">
+                                                    <Border.RenderTransform>
+                                                        <ScaleTransform ScaleX="{Binding Share}" />
+                                                    </Border.RenderTransform>
+                                                </Border>
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;Est. energy&quot;}" Binding="{Binding Energy}" Width="1.1*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <Button Grid.Row="1" Content="{local:Translate Text=&quot;Turn on app recording in Settings to see usage here.&quot;}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Click="Settings_Click">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding ElementName=AppsGrid, Path=HasItems}" Value="False" />
+                                            <Condition Binding="{Binding ElementName=RecordAppUsage, Path=IsChecked}" Value="False" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;Waiting for app usage data&quot;}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding ElementName=AppsGrid, Path=HasItems}" Value="False" />
+                                            <Condition Binding="{Binding ElementName=RecordAppUsage, Path=IsChecked}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
 
-                <TextBlock Text="{local:Translate Text=Privacy}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                <Border Style="{StaticResource Card}" Padding="20,14">
-                    <DockPanel>
-                        <CheckBox x:Name="RecordAppUsage" DockPanel.Dock="Right" Click="RecordAppUsage_Click"
-                                  Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
-                                  AutomationProperties.Name="{local:Translate Text=&quot;Record app usage&quot;}" />
-                        <StackPanel Margin="0,0,20,0">
-                            <TextBlock Text="{local:Translate Text=&quot;Record app usage&quot;}" />
-                            <TextBlock Text="{local:Translate Text=&quot;Store app names and CPU time locally. Energy estimates require supported counters.&quot;}"
-                                       Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+            <Border Grid.Row="1" x:Name="SessionsPage" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{local:Translate Text=&quot;Today's ledger&quot;}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10" />
+                    <DataGrid x:Name="SessionsGrid"
+                              Grid.Row="1"
+                              Margin="0,8,0,0"
+                              ItemsSource="{Binding Sessions}">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;START&quot;}" Binding="{Binding Start}" Width="76" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;END&quot;}" Binding="{Binding End}" Width="76" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;STATE&quot;}" Binding="{Binding State}" Width="*" MinWidth="126" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;DURATION&quot;}" Binding="{Binding Duration}" Width="92" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;BATTERY&quot;}" Binding="{Binding Battery}" Width="106" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;ENERGY&quot;}" Binding="{Binding Energy}" Width="88" />
+                            <DataGridTextColumn Header="{local:Translate Text=&quot;AVG W&quot;}" Binding="{Binding Average}" Width="76" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;No sessions recorded today&quot;}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ElementName=SessionsGrid, Path=HasItems}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Row="1" x:Name="SettingsPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel MaxWidth="660">
+                    <TextBlock Text="{local:Translate Text=Appearance}" Style="{StaticResource SectionTitle}" Margin="4,0,0,8" />
+                    <Border Style="{StaticResource Card}" Padding="20,14">
+                        <StackPanel>
+                            <DockPanel>
+                                <ComboBox x:Name="ThemeSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectionChanged="ThemeSelector_SelectionChanged"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;Color theme&quot;}"
+                                          ToolTip="{local:Translate Text=&quot;System follows the Windows app appearance&quot;}" />
+                                <TextBlock Text="{local:Translate Text=Theme}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12" />
+                            <DockPanel>
+                                <ComboBox x:Name="LanguageSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
+                                          SelectedValuePath="Value" SelectionChanged="LanguageSelector_SelectionChanged"
+                                          AutomationProperties.Name="{local:Translate Text=Language}" />
+                                <TextBlock Text="{local:Translate Text=Language}" VerticalAlignment="Center" />
+                            </DockPanel>
                         </StackPanel>
-                    </DockPanel>
-                </Border>
-            </StackPanel>
-        </ScrollViewer>
+                    </Border>
+
+                    <TextBlock Text="{local:Translate Text=Startup}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
+                    <Border Style="{StaticResource Card}" Padding="20,14">
+                        <DockPanel>
+                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                <CheckBox x:Name="LoginSwitch" Click="LoginSwitch_Click" Style="{StaticResource PreferenceSwitch}"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;Start at login&quot;}" />
+                                <Button x:Name="AutostartButton" Click="Autostart_Click" Margin="0" />
+                                <Button x:Name="RemoveStartup" Content="{local:Translate Text=&quot;Disable start at login&quot;}"
+                                        Click="RemoveStartup_Click" Visibility="Collapsed" Margin="0,6,0,0" />
+                            </StackPanel>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                <TextBlock Text="{local:Translate Text=&quot;Start at login&quot;}" />
+                                <TextBlock Text="{local:Translate Text=&quot;Start in the tray after signing in.&quot;}"
+                                           Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+
+                    <TextBlock Text="{local:Translate Text=Privacy}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
+                    <Border Style="{StaticResource Card}" Padding="20,14">
+                        <DockPanel>
+                            <CheckBox x:Name="RecordAppUsage" DockPanel.Dock="Right" Click="RecordAppUsage_Click"
+                                      Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{local:Translate Text=&quot;Record app usage&quot;}" />
+                            <StackPanel Margin="0,0,20,0">
+                                <TextBlock Text="{local:Translate Text=&quot;Record app usage&quot;}" />
+                                <TextBlock Text="{local:Translate Text=&quot;Store app names and CPU time locally. Energy estimates require supported counters.&quot;}"
+                                           Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
     </Grid>
 </Window>
