@@ -209,6 +209,35 @@ public sealed class AppEnergyStorageTests
         Assert.Equal(2, fixture.Database.GetAppEnergyTotals(DateTimeOffset.MinValue, DateTimeOffset.MaxValue).Count);
     }
 
+    [Fact]
+    public void Recorder_keeps_mixed_sources_separate_within_one_minute()
+    {
+        using var fixture = new LedgerDatabaseTests.DatabaseFixture();
+        var provider = new FakeProcessProvider();
+        var domains = new Queue<EnergyDomainSnapshot[]>();
+        var recorder = new ProcessResourceRecorder(
+            fixture.Database, provider, () => Minute(0), () => domains.Dequeue());
+        provider.Enqueue(Snapshot(100, 1, "code", 1));
+        domains.Enqueue([Domain("core", 0), Domain("package-0", 0)]);
+        recorder.Collect();
+        provider.Enqueue(Snapshot(100, 1, "code", 2));
+        domains.Enqueue([Domain("core", 900_000_000), Domain("package-0", 1_800_000_000)]);
+        recorder.Collect();
+        provider.Enqueue(Snapshot(100, 1, "code", 3));
+        domains.Enqueue([Domain("package-0", 3_600_000_000)]);
+        recorder.Collect();
+        recorder.Flush();
+
+        var cpu = fixture.Database.GetAppCpuTotals(Minute(0), Minute(1));
+        var estimates = fixture.Database.GetAppEnergyTotals(Minute(0), Minute(1));
+        Assert.Equal(2, estimates.Count);
+        Assert.Equal(0.5, estimates.Single(row => row.EnergySource == "package (powercap)").EstimatedWh, 9);
+        Assert.Equal(0.25, estimates.Single(row => row.EnergySource == "core (powercap)").EstimatedWh, 9);
+        var category = Assert.Single(AppCategories.Summarize(cpu, estimates));
+        Assert.Equal(0.75, category.EstimatedWh);
+        Assert.False(category.Partial);
+    }
+
     private static AppEnergySample Energy(int minuteOffset, string name, double wh) =>
         new(Minute(minuteOffset), name, wh, 10, "core (powercap)", AppEnergyAttribution.ModelVersion, 1);
 

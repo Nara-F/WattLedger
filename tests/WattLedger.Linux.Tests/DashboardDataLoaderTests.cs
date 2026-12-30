@@ -95,6 +95,36 @@ public sealed class DashboardDataLoaderTests
         Assert.Equal("", snapshot.Apps[1].Energy);
     }
 
+    [Fact]
+    public void Categories_cover_apps_beyond_top_eight_without_counting_tomorrow()
+    {
+        using var fixture = new Fixture();
+        var day = DateOnly.FromDateTime(DateTime.Today);
+        var start = WattLedger.Core.Time.LocalDay.Start(day);
+        var next = WattLedger.Core.Time.LocalDay.End(day);
+        fixture.Service.Database.InsertAppCpuSamples(
+        [
+            .. Enumerable.Range(1, 8).Select(i => new AppCpuSample(start, $"worker{i}", 60, 1, 1)),
+            new AppCpuSample(start, "firefox", 10, 1, 1),
+            new AppCpuSample(start, "chrome", 5, 1, 1),
+            new AppCpuSample(next, "chrome", 60, 1, 1)
+        ]);
+        fixture.Service.Database.InsertAppEnergySamples(
+        [
+            new AppEnergySample(start, "chrome", 1.5, 5, "core", AppEnergyAttribution.ModelVersion, 1)
+        ]);
+
+        var snapshot = new DashboardDataLoader(fixture.Service).Load(start);
+        Assert.Equal(8, snapshot.Apps.Count);
+        var browsers = snapshot.Categories.First();
+        Assert.Equal("Browsers", browsers.Name);
+        Assert.Equal("firefox, chrome", browsers.Details);
+        Assert.Equal(1.5, browsers.Wh);
+        Assert.Equal("0m 15s", browsers.Cpu);
+        Assert.True(browsers.Partial);
+        Assert.Null(snapshot.Categories.Last().Wh);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), $"wattledger-dashboard-{Guid.NewGuid():N}");

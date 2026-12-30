@@ -35,8 +35,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private Brush _stateBrush = BlueBrush;
     private IReadOnlyList<PowerPoint> _chartSamples = Array.Empty<PowerPoint>();
     private string? _startupError;
-    private DayReport? _lastReport;
-    private IReadOnlyList<AppResourceRow> _lastApps = Array.Empty<AppResourceRow>();
+    private DashboardSnapshot? _lastSnapshot;
+    private bool _groupByCategory;
+
+    public bool GroupByCategory
+    {
+        get => _groupByCategory;
+        set
+        {
+            Set(ref _groupByCategory, value);
+            RefreshApps();
+        }
+    }
 
     public MainViewModel(WattLedgerService service)
     {
@@ -168,8 +178,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         try
         {
             var snapshot = await Task.Run(() => _dataLoader.Load(DateTimeOffset.Now));
-            var report = snapshot.Report;
-            ApplyReport(report, snapshot.Apps);
+            _lastSnapshot = snapshot;
+            ApplyReport(snapshot.Report);
 
             ChartSamples = snapshot.Samples;
 
@@ -186,10 +196,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    private void ApplyReport(DayReport report, IReadOnlyList<AppResourceRow> apps)
+    private void ApplyReport(DayReport report)
     {
-        _lastReport = report;
-        _lastApps = apps;
         TodayEnergyText = $"{report.DischargeWh:0.0} Wh";
         TodayDetailText = Format("active {0} · standby {1}", ReportBuilder.FormatDuration(report.ActiveSeconds), ReportBuilder.FormatDuration(report.StandbySeconds));
 
@@ -209,16 +217,22 @@ public sealed class MainViewModel : INotifyPropertyChanged
                 $"{session.AverageWatts:0.0} W"));
         }
 
+        RefreshApps();
+    }
+
+    private void RefreshApps()
+    {
+        if (_lastSnapshot is null) return;
         Apps.Clear();
-        foreach (var app in apps)
+        foreach (var app in GroupByCategory ? _lastSnapshot.Categories : _lastSnapshot.Apps)
         {
-            Apps.Add(new AppRow(app.Name, app.Cpu, string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy));
+            Apps.Add(new AppRow(app.Label, app.Details, app.Cpu, string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy));
         }
     }
 
     public void RefreshLanguage()
     {
-        if (_lastReport is { } report) ApplyReport(report, _lastApps);
+        if (_lastSnapshot is { } snapshot) ApplyReport(snapshot.Report);
         if (_startupError is not null) SetStartupFailure(_startupError);
         else if (_service.Latest is { } status) ApplyStatus(status);
         else
@@ -356,5 +370,5 @@ public sealed record SessionRow(
     string Energy,
     string Average);
 
-public sealed record AppRow(string Name, string Cpu, string Energy);
+public sealed record AppRow(string Name, string Details, string Cpu, string Energy);
 

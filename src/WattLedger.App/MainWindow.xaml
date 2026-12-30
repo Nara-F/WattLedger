@@ -171,7 +171,11 @@
                 </Grid.RowDefinitions>
 
                 <Grid>
-                    <TextBlock Text="{local:Translate Text=&quot;Apps today&quot;}" Style="{StaticResource SectionTitle}" />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="{local:Translate Text=&quot;Apps today&quot;}" Style="{StaticResource SectionTitle}" />
+                        <CheckBox Margin="16,0,0,0" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"
+                                  Content="{local:Translate Text=&quot;Group by category&quot;}" IsChecked="{Binding GroupByCategory}" />
+                    </StackPanel>
                     <TextBlock Text="{local:Translate Text=&quot;Resource usage; energy values are model estimates.&quot;}"
                                HorizontalAlignment="Right"
                                VerticalAlignment="Center"
@@ -182,10 +186,15 @@
                           Grid.Row="1"
                           Margin="0,8,0,0"
                           ItemsSource="{Binding Apps}">
+                    <DataGrid.RowStyle>
+                        <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                            <Setter Property="ToolTip" Value="{Binding Details}" />
+                        </Style>
+                    </DataGrid.RowStyle>
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="{local:Translate Text=APP}" Binding="{Binding Name}" Width="*" />
+                        <DataGridTextColumn Header="{local:Translate Text=&quot;App / category&quot;}" Binding="{Binding Name}" Width="*" />
                         <DataGridTextColumn Header="{local:Translate Text=&quot;CPU time&quot;}" Binding="{Binding Cpu}" Width="120" />
-                        <DataGridTextColumn Header="{local:Translate Text=&quot;Est. energy&quot;}" Binding="{Binding Energy}" Width="240" />
+                        <DataGridTextColumn Header="{local:Translate Text=&quot;Est. energy&quot;}" Binding="{Binding Energy}" Width="330" />
                     </DataGrid.Columns>
                 </DataGrid>
             </Grid>

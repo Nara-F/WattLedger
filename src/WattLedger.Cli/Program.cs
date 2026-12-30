@@ -342,7 +342,9 @@ internal static class Program
     {
         var date = ParseDate(options.GetValueOrDefault("date"));
         var top = ParseTopCount(options.GetValueOrDefault("top"));
-        var totals = service.Database.GetAppCpuTotals(LocalDay.Start(date), LocalDay.End(date));
+        var start = LocalDay.Start(date);
+        var end = LocalDay.End(date).AddTicks(-1); // Database ranges are inclusive.
+        var totals = service.Database.GetAppCpuTotals(start, end);
         if (totals.Count == 0)
         {
             AnsiConsole.MarkupLine(
@@ -350,35 +352,51 @@ internal static class Program
             return 0;
         }
 
-        AnsiConsole.Write(new Rule($"[bold]Application CPU usage — {date:yyyy-MM-dd}[/]").LeftJustified());
-        var energy = service.Database.GetAppEnergyTotals(LocalDay.Start(date), LocalDay.End(date))
-            .GroupBy(total => total.Name, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(
-                group => group.Key,
-                group => (Wh: group.Sum(total => total.EstimatedWh), Sources: string.Join("/", group.Select(total => total.EnergySource).Distinct())),
-                StringComparer.OrdinalIgnoreCase);
+        var apps = AppCategories.ByApplication(totals, service.Database.GetAppEnergyTotals(start, end));
+        var categories = options.ContainsKey("categories");
+        var heading = categories ? "Usage by category" : "Application CPU usage";
+        AnsiConsole.Write(new Rule($"[bold]{heading} — {date:yyyy-MM-dd}[/]").LeftJustified());
         var table = new Table().Border(TableBorder.Rounded);
-        table.AddColumn("Application");
+        table.AddColumn(categories ? "Category" : "Application");
         table.AddColumn(new TableColumn("CPU time").RightAligned());
         table.AddColumn(new TableColumn("Est. energy").RightAligned());
-        table.AddColumn(new TableColumn("Coverage").RightAligned());
-        table.AddColumn(new TableColumn("Peak procs").RightAligned());
-        foreach (var total in totals.Take(top))
+        if (categories)
         {
-            var estimate = energy.TryGetValue(total.Name, out var value)
-                ? $"{value.Wh:0.00} Wh · 估算 ({value.Sources})"
-                : "—";
-            table.AddRow(
-                Markup.Escape(total.Name),
-                $"{total.CpuSeconds:0.0} s",
-                estimate,
-                total.Windows.ToString("N0", CultureInfo.InvariantCulture),
-                total.MaxProcessCount.ToString("N0", CultureInfo.InvariantCulture));
+            table.AddColumn(new TableColumn("Apps").RightAligned());
+            foreach (var category in AppCategories.Summarize(apps).Take(top))
+            {
+                table.AddRow(
+                    category.Name,
+                    $"{category.CpuSeconds:0.0} s",
+                    Estimate(category.EstimatedWh, category.Sources, category.Partial),
+                    category.Apps.Count.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        else
+        {
+            table.AddColumn(new TableColumn("Coverage").RightAligned());
+            table.AddColumn(new TableColumn("Peak procs").RightAligned());
+            foreach (var app in apps.Take(top))
+            {
+                table.AddRow(
+                    Markup.Escape(app.Name),
+                    $"{app.CpuSeconds:0.0} s",
+                    Estimate(app.EstimatedWh, app.Sources, app.Partial),
+                    app.Windows.ToString("N0", CultureInfo.InvariantCulture),
+                    app.MaxProcessCount.ToString("N0", CultureInfo.InvariantCulture));
+            }
         }
 
         AnsiConsole.Write(table);
-        AnsiConsole.MarkupLine("[grey]Est. energy is the app-cpu-share-v1 model estimate from powercap domains — always an estimate, never a measured ledger total. Coverage shows how many sampled windows contributed.[/]");
+        AnsiConsole.MarkupLine(categories
+            ? "[grey]Categories use executable names. Apps counts distinct names. Sorted by estimated energy, then CPU time.[/]"
+            : "[grey]Coverage counts recorded CPU windows.[/]");
+        AnsiConsole.MarkupLine("[grey]Est. energy uses app-cpu-share-v1 on powercap domains. Partial means some CPU windows lack estimates. A dash means no estimate is available.[/]");
         return 0;
+
+        static string Estimate(double? wh, string sources, bool partial) => wh.HasValue
+            ? $"{wh:0.00} Wh · 估算 ({Markup.Escape(sources)}){(partial ? " · partial" : "")}"
+            : "—";
     }
 
     private static double ParseWindowSeconds(string? value)
@@ -686,8 +704,8 @@ internal static class Program
         AnsiConsole.WriteLine("  wattledger watch [--apps]         Record continuously and print samples; --apps also logs per-application CPU usage");
         AnsiConsole.WriteLine("  wattledger apps [--interval s] [--top n] [--record]");
         AnsiConsole.WriteLine("                                    Per-application CPU usage over a short window (resource usage, not energy)");
-        AnsiConsole.WriteLine("  wattledger apps-report [--date yyyy-MM-dd] [--top n]");
-        AnsiConsole.WriteLine("                                    Show recorded per-application CPU usage for a day");
+        AnsiConsole.WriteLine("  wattledger apps-report [--date yyyy-MM-dd] [--top n] [--categories]");
+        AnsiConsole.WriteLine("                                    Daily CPU time and estimated energy by application or category");
         AnsiConsole.WriteLine("  wattledger today                  Show today's energy ledger");
         AnsiConsole.WriteLine("  wattledger report --date 2026-10-20");
         AnsiConsole.WriteLine("  wattledger export --format csv|json|md --output report.csv [--date yyyy-MM-dd]");

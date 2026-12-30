@@ -203,5 +203,16 @@
   "CPU time": "CPU 时间",
   "Est. energy": "估算能耗",
   "Resource usage; energy values are model estimates.": "资源用量；能耗为模型估算值。",
-  "No application usage recorded yet.": "尚未记录到应用用量。"
+  "No application usage recorded yet.": "尚未记录到应用用量。",
+  "Group by category": "按类别汇总",
+  "App / category": "应用 / 类别",
+  "{0} ({1})": "{0}（{1}）",
+  "Browsers": "浏览器",
+  "Communication": "通讯",
+  "Development": "开发",
+  "Media": "影音",
+  "Productivity": "办公",
+  "Games": "游戏",
+  "System services": "系统服务",
+  "Other": "其他"
 }

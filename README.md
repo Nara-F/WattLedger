@@ -244,3 +244,9 @@ Also include your laptop model and Windows build. Do not attach personal files f
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+## Usage by category
+
+Use `wattledger watch --apps` to opt in, then `wattledger apps-report --categories` or **Apps today → Group by category** on either desktop. Hover a group to inspect its members. Groups include every recorded app, even beyond the eight most CPU-active entries. Classification uses executable names only. Unrecognized names stay in Other.
+
+Wh are CPU-share estimates where powercap readings exist. A dash means unavailable, and partial means some CPU windows lacked attribution. These estimates never add to measured battery totals.

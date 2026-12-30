@@ -244,3 +244,9 @@ dotnet run --project src/WattLedger.Cli -- diag
 ## 许可证
 
 MIT。参见 [LICENSE](LICENSE)。
+
+## 按类别查看应用用量
+
+使用 `wattledger watch --apps` 开启采集，运行 `wattledger apps-report --categories` 或在两端桌面的「今日应用」勾选「按类别汇总」。悬停可查看组内成员。汇总包含所有已记录的应用，不受 CPU 前八名限制。分类仅依据可执行文件名，未识别项归到「其他」。
+
+Wh 是有可读 powercap 数据时按 CPU 占比计算的估算值。横线表示没有估算，部分估算表示有采样时段未覆盖。这些数字不会加入实测电池总量。

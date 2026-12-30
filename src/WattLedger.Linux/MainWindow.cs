@@ -47,6 +47,7 @@ internal sealed class MainWindow : Window
     };
     private readonly TextBlock _sampleCount = DetailText("No samples yet");
     private readonly StackPanel _ledgerRows = new() { Spacing = 0 };
+    private readonly CheckBox _groupApps = new() { Name = "GroupApps" };
     private readonly StackPanel _appsRows = new() { Spacing = 0 };
     private readonly PowerChart _chart = new();
     private ComboBox? _chartModeSelector;
@@ -518,7 +519,17 @@ internal sealed class MainWindow : Window
         var heading = PanelHeading("Apps today");
         heading.FontSize = 15;
         heading.Foreground = Brush("TextBrush");
-        header.Children.Add(heading);
+        _groupApps.Bind(ContentControl.ContentProperty, Localized("Group by category"));
+        _groupApps.IsCheckedChanged += (_, _) =>
+        {
+            if (_lastSnapshot is not null) RefreshApps(_lastSnapshot);
+        };
+        header.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 16,
+            Children = { heading, _groupApps }
+        });
         var note = DetailText("Resource usage; energy values are model estimates.");
         note.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(note, 1);
@@ -536,10 +547,10 @@ internal sealed class MainWindow : Window
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("2*,1*,1.4*"),
+            ColumnDefinitions = new ColumnDefinitions("1.8*,1*,2*"),
             Margin = new Thickness(12, 0, 12, 5)
         };
-        string[] headings = ["APP", "CPU time", "Est. energy"];
+        string[] headings = ["App / category", "CPU time", "Est. energy"];
         for (var index = 0; index < headings.Length; index++)
         {
             var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 9, Foreground = Brush("MutedBrush") };
@@ -1040,8 +1051,13 @@ internal sealed class MainWindow : Window
             });
         }
 
+        RefreshApps(snapshot);
+    }
+
+    private void RefreshApps(DashboardSnapshot snapshot)
+    {
         _appsRows.Children.Clear();
-        foreach (var app in snapshot.Apps)
+        foreach (var app in _groupApps.IsChecked == true ? snapshot.Categories : snapshot.Apps)
         {
             _appsRows.Children.Add(AppsRow(app));
         }
@@ -1062,18 +1078,25 @@ internal sealed class MainWindow : Window
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("2*,1*,1.4*"),
+            ColumnDefinitions = new ColumnDefinitions("1.8*,1*,2*"),
             Margin = new Thickness(12, 8, 12, 8)
         };
         var fields = new[]
         {
-            app.Name,
+            app.Label,
             app.Cpu,
             string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy
         };
         for (var index = 0; index < fields.Length; index++)
         {
-            var text = new TextBlock { Text = fields[index], FontSize = 10, Foreground = Brush("TextBrush") };
+            var text = new TextBlock
+            {
+                Text = fields[index],
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                FontSize = 12,
+                Foreground = Brush("TextBrush")
+            };
+            ToolTip.SetTip(text, index == 0 ? app.Details : fields[index]);
             Grid.SetColumn(text, index);
             grid.Children.Add(text);
         }
