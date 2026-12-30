@@ -62,6 +62,7 @@ internal sealed class MainWindow : Window
     private readonly TextBox _selectionStart = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
     private readonly TextBox _selectionEnd = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
     private readonly MenuItem _startupMenuItem;
+    private readonly MenuItem _removeStartup;
     private readonly TrayIcon _trayIcon;
     private NativeMenuItem? _trayStatus;
     private PreviewWindow? _preview;
@@ -101,7 +102,10 @@ internal sealed class MainWindow : Window
         _monitorTrayHost = monitorTrayHost;
         _trayHostDetector = trayHostDetector ?? new TrayHostDetector();
         _shutdown = shutdown;
-        _startupMenuItem = ActionMenuItem(StartupRegistration.IsEnabled ? "Disable start at login" : "Start at login", ToggleStartup);
+        _startupMenuItem = ActionMenuItem("Start at login", ToggleStartup);
+        _removeStartup = ActionMenuItem("Disable start at login", () => ChangeStartup(false));
+        UpdateStartup();
+        Activated += (_, _) => UpdateStartup();
         Title = "WattLedger";
         Width = 1120;
         Height = 800;
@@ -180,7 +184,7 @@ internal sealed class MainWindow : Window
         _preview?.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
         if (_languageSelector is not null && !Equals(_languageSelector.SelectedItem, AppText.CurrentLanguage))
             _languageSelector.SelectedItem = AppText.CurrentLanguage;
-        _startupMenuItem.Header = AppText.Get(StartupRegistration.IsEnabled ? "Disable start at login" : "Start at login");
+        UpdateStartup();
         _platformStatus.Text = AppText.Format(_platformTemplate, _platformArguments);
         if (_lastSnapshot is not null) ApplyReport(_lastSnapshot, updateSamples: false);
         if (_startupError is not null)
@@ -577,6 +581,7 @@ internal sealed class MainWindow : Window
             new Separator(),
             ActionMenuItem("Open data folder", OpenDataFolder),
             _startupMenuItem,
+            _removeStartup,
             new Separator(),
             ActionMenuItem("Hide to tray", HideToTrayAsync),
             ActionMenuItem("Quit", Quit)));
@@ -1315,18 +1320,34 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private void ToggleStartup()
+    private void UpdateStartup()
+    {
+        var state = StartupRegistration.GetState(_service.DatabasePath);
+        _startupMenuItem.Header = AppText.Get(state switch
+        {
+            StartupState.Enabled => "Disable start at login",
+            StartupState.NeedsRepair => "Repair login command",
+            StartupState.Unavailable => "Login registration unavailable",
+            _ => "Start at login"
+        });
+        _startupMenuItem.IsEnabled = state != StartupState.Unavailable;
+        _removeStartup.IsVisible = state == StartupState.NeedsRepair;
+    }
+
+    private void ToggleStartup() => ChangeStartup(StartupRegistration.GetState(_service.DatabasePath) != StartupState.Enabled);
+
+    private void ChangeStartup(bool enabled)
     {
         try
         {
-            StartupRegistration.SetEnabled(!StartupRegistration.IsEnabled, _service.DatabasePath);
-            _startupMenuItem.Header = AppText.Get(StartupRegistration.IsEnabled ? "Disable start at login" : "Start at login");
-            _status.Text = AppText.Get(StartupRegistration.IsEnabled ? "WattLedger will start at login." : "Start at login disabled.");
+            StartupRegistration.SetEnabled(enabled, _service.DatabasePath);
+            SetPlatformMessage(enabled ? "WattLedger will start at login." : "Start at login disabled.");
         }
         catch (Exception ex)
         {
-            _status.Text = AppText.Format("Could not update start-at-login setting: {0}", ex.Message);
+            SetPlatformMessage("Could not update start-at-login setting: {0}", ex.Message);
         }
+        finally { UpdateStartup(); }
     }
 
     public void ShowWindow()

@@ -74,6 +74,7 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => RefreshIfVisible();
         StateChanged += (_, _) => RefreshIfVisible();
         Loaded += OnLoaded;
+        Activated += (_, _) => UpdateAutostartButton();
         Closing += OnClosing;
     }
 
@@ -316,23 +317,36 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Autostart_Click(object sender, RoutedEventArgs e)
+    private void Autostart_Click(object sender, RoutedEventArgs e) =>
+        ChangeStartup(AutostartService.GetState(_service.DatabasePath) != StartupState.Enabled);
+
+    private void RemoveStartup_Click(object sender, RoutedEventArgs e) => ChangeStartup(false);
+
+    private void ChangeStartup(bool enabled)
     {
         try
         {
-            AutostartService.SetEnabled(!AutostartService.IsEnabled);
-            UpdateAutostartButton();
+            AutostartService.SetEnabled(enabled, _service.DatabasePath);
         }
         catch (Exception ex)
         {
-            UpdateAutostartButton();
             MessageBox.Show(this, ex.Message, Get("Cannot update startup setting"), MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally { UpdateAutostartButton(); }
     }
 
     private void UpdateAutostartButton()
     {
-        AutostartMenuItem.IsChecked = AutostartService.IsEnabled;
+        var state = AutostartService.GetState(_service.DatabasePath);
+        AutostartMenuItem.Header = Get(state switch
+        {
+            StartupState.Enabled => "Disable start at login",
+            StartupState.NeedsRepair => "Repair login command",
+            StartupState.Unavailable => "Login registration unavailable",
+            _ => "Start with Windows"
+        });
+        AutostartMenuItem.IsEnabled = state != StartupState.Unavailable;
+        RemoveStartup.Visibility = state == StartupState.NeedsRepair ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void DrawChart() => Chart.InvalidateTheme();

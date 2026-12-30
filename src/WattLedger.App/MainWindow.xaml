@@ -210,7 +210,8 @@
                         <MenuItem Header="{local:Translate Text=&quot;Export JSON&quot;}" Click="ExportJson_Click" />
                         <Separator />
                         <MenuItem Header="{local:Translate Text=&quot;Open data folder&quot;}" Click="OpenData_Click" />
-                        <MenuItem x:Name="AutostartMenuItem" Header="{local:Translate Text=&quot;Start with Windows&quot;}" IsCheckable="True" Click="Autostart_Click" />
+                        <MenuItem x:Name="AutostartMenuItem" Click="Autostart_Click" />
+                        <MenuItem x:Name="RemoveStartup" Header="{local:Translate Text=&quot;Disable start at login&quot;}" Click="RemoveStartup_Click" />
                         <MenuItem Header="{local:Translate Text=&quot;Hide to tray&quot;}" Click="Hide_Click" />
                         <Separator />
                         <MenuItem Header="{local:Translate Text=Exit}" Click="Exit_Click" />

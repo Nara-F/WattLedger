@@ -220,5 +220,7 @@
   "About {0:0.0} h remaining": "预计剩余 {0:0.0} 小时",
   "About {0:0.0} h until full": "预计 {0:0.0} 小时充满",
   "Close": "关闭",
-  "Sampling interrupted": "采样中断"
+  "Sampling interrupted": "采样中断",
+  "Repair login command": "修复登录启动项",
+  "Login registration unavailable": "无法读取登录启动项"
 }
