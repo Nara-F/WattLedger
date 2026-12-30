@@ -1,5 +1,6 @@
 using WattLedger.Core.Models;
 using WattLedger.Core.Native;
+using WattLedger.Core.Processes;
 using WattLedger.Core.Reporting;
 using WattLedger.Core.Storage;
 
@@ -9,6 +10,7 @@ public sealed class WattLedgerService : IDisposable
 {
     private readonly LedgerDatabase _database;
     private readonly IPlatformSensorProvider _sensors;
+    private readonly AppRecordingLoop _apps;
     private readonly Lazy<BatteryReader> _batteryReader = new(() => new BatteryReader());
     private readonly Lazy<EnergyMeterReader> _energyMeter = new(() => new EnergyMeterReader());
     private readonly Lazy<BrightnessReader> _brightnessReader = new(() => new BrightnessReader());
@@ -35,10 +37,14 @@ public sealed class WattLedgerService : IDisposable
     {
     }
 
-    internal WattLedgerService(string? databasePath, IPlatformSensorProvider sensors)
+    internal WattLedgerService(string? databasePath, IPlatformSensorProvider sensors,
+        IProcessResourceProvider? appProvider = null, TimeSpan? appInterval = null)
     {
         _database = new LedgerDatabase(databasePath);
         _sensors = sensors;
+        _apps = new AppRecordingLoop(_database, _sensors.ReadEnergyDomains,
+            message => Error?.Invoke(this, message), appProvider,
+            appInterval ?? (OperatingSystem.IsWindows() ? (TimeSpan?)null : TimeSpan.FromSeconds(10)));
     }
 
     public event EventHandler<LedgerStatus>? StatusUpdated;
@@ -58,6 +64,10 @@ public sealed class WattLedgerService : IDisposable
     public IReadOnlyDictionary<string, double> ReadRawEnergyMilliwatts() => _sensors.ReadRawEnergyMilliwatts();
     public IReadOnlyList<EnergyDomainSnapshot> ReadEnergyDomains() => _sensors.ReadEnergyDomains();
     public int? ReadBrightnessForDiagnostics() => _sensors.ReadBrightness(force: true);
+
+    /// <summary>Opt in to per-executable CPU and available energy estimates. Can be set
+    /// before StartAsync or while running. Disabling flushes the current minute.</summary>
+    public void SetAppRecording(bool enabled) => _apps.SetEnabled(enabled);
 
     /// <summary>Reads the current sensor state without initializing or writing the ledger.</summary>
     public LedgerStatus ReadStatus()
@@ -121,7 +131,10 @@ public sealed class WattLedgerService : IDisposable
             }
 
             _runCancellation = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, cancellationToken);
-            _loopTask = Task.Run(() => RunAsync(_runCancellation.Token), CancellationToken.None);
+            var token = _runCancellation.Token;
+            _loopTask = Task.WhenAll(
+                Task.Run(() => RunAsync(token), CancellationToken.None),
+                Task.Run(() => _apps.RunAsync(token), CancellationToken.None));
         }
         await Task.Yield();
     }
@@ -194,6 +207,7 @@ public sealed class WattLedgerService : IDisposable
                 var battery = _sensors.ReadBattery();
                 var trackSessions = _sensors.ShouldTrackSessions(battery);
                 var rapl = _sensors.ReadRapl();
+                _apps.OnMeterSample(rapl, battery.IsAcOnline);
                 var brightness = _sensors.ReadBrightness();
                 var foreground = _sensors.ReadForegroundProcess();
 
@@ -280,9 +294,11 @@ public sealed class WattLedgerService : IDisposable
     {
         lock (_sampleGate)
         {
-            if (!_disposed && !_stopping) _suspended = true;
-            if (!_disposed && !_stopping) _suspendObserved = true;
+            if (_disposed || _stopping) return;
+            _suspended = true;
+            _suspendObserved = true;
         }
+        _apps.SetSuspended(true);
     }
 
     public void NotifyResume() => NotifyResume(confirmedByEvent: true);
@@ -296,6 +312,7 @@ public sealed class WattLedgerService : IDisposable
             _suspendObserved = false;
             _suspended = false;
         }
+        _apps.SetSuspended(false);
         _ = Task.Run(() =>
         {
             lock (_sampleGate)
@@ -476,6 +493,7 @@ public sealed class WattLedgerService : IDisposable
             // Ignore shutdown failures.
         }
 
+        _apps.Dispose();
         _sensors.Dispose();
         if (_energyMeter.IsValueCreated) _energyMeter.Value.Dispose();
         _writerLease?.Dispose();

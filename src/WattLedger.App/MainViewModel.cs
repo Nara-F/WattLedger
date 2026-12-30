@@ -68,6 +68,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event EventHandler? ChartUpdated;
+    internal event Action<int?, bool>? BatteryUpdated;
 
     public ObservableCollection<SessionRow> Sessions { get; } = new();
 
@@ -226,7 +227,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         Apps.Clear();
         foreach (var app in GroupByCategory ? _lastSnapshot.Categories : _lastSnapshot.Apps)
         {
-            Apps.Add(new AppRow(app.Label, app.Details, app.Cpu, string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy));
+            Apps.Add(new AppRow(app.Label, app.Details, app.CpuLabel, app.CpuShare ?? 0, string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy));
         }
     }
 
@@ -262,7 +263,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         else if (battery.IsCharging && charge is { } chargeWattsValue)
         {
-            PowerText = $"-{chargeWattsValue:0.0} W";
+            PowerText = $"−{chargeWattsValue:0.0} W";
             PowerBrush = BlueBrush;
         }
         else
@@ -272,8 +273,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         PowerDetailText = status.Rapl.PackageWatts is { } package
-            ? $"SoC {package:0.0} W · CPU {status.Rapl.CpuWatts.GetValueOrDefault():0.0} W · GPU {status.Rapl.GpuWatts.GetValueOrDefault():0.0} W"
-            : Get("RAPL / Energy Meter unavailable");
+            ? $"SoC {package:0.0} W · CPU {QuickPreview.Watts(status.Rapl.CpuWatts)} · GPU {QuickPreview.Watts(status.Rapl.GpuWatts)}"
+            : battery.IsDischarging && discharge is not null ? Get("Battery discharge")
+            : battery.IsCharging && charge is not null ? Get("Battery charging") : Get("Power rate unavailable");
 
         if (powerEstimated)
         {
@@ -281,6 +283,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         BatteryText = FormatPercent(battery.Percent);
+        BatteryUpdated?.Invoke(battery.Percent, battery.IsCharging);
 
         var health = battery.HealthPercent is { } h ? Format("{0:0.0}% health", h) : Get("health unknown");
         if (battery.PercentIsEstimated) health += Get(" · estimated");
@@ -370,5 +373,5 @@ public sealed record SessionRow(
     string Energy,
     string Average);
 
-public sealed record AppRow(string Name, string Details, string Cpu, string Energy);
+public sealed record AppRow(string Name, string Details, string Cpu, double Share, string Energy);
 

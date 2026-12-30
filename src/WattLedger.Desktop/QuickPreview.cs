@@ -5,6 +5,11 @@ namespace WattLedger.Desktop;
 /// <summary>A live view of one sample. Never opens the ledger or starts another sampler.</summary>
 internal sealed record QuickPreview(string State, string Battery, int? Level, string Power, string Estimate, string Updated)
 {
+    public static string Watts(double? value) => value is { } watts ? $"{watts:0.0} W" : "—";
+
+    public bool Charging { get; init; }
+    public string EstimateDisplay => string.IsNullOrEmpty(Estimate) ? "—" : Estimate;
+
     public static QuickPreview From(LedgerStatus? status, bool startupFailed = false, bool samplingError = false)
     {
         if (startupFailed || samplingError || status is null)
@@ -33,6 +38,9 @@ internal sealed record QuickPreview(string State, string Battery, int? Level, st
             estimate = AppText.Format("About {0:0.0} h until full", (full - remaining) / (1000 * watts));
 
         return new QuickPreview(AppText.Get(state), percent, level, power, estimate,
-            AppText.Format("Last sample {0:HH:mm:ss}", status.Timestamp.ToLocalTime()));
+            AppText.Format("Last sample {0:HH:mm:ss}", status.Timestamp.ToLocalTime()))
+        {
+            Charging = battery.IsCharging && !battery.IsDischarging
+        };
     }
 }

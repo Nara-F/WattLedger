@@ -168,14 +168,14 @@ dotnet run --project src/WattLedger.Cli -- diag
 
 and open an issue with the output (review it for personal data first).
 
-## 8. Future per-app attribution
+## 8. Application usage estimates
 
-A possible future approach, not implemented in the current release:
+Desktop application recording is opt-in. The recorder tracks CPU time deltas by PID and start identity and groups instances by case-insensitive executable name. The first sample establishes a baseline. New instances, inaccessible processes and terminated instances can make coverage incomplete. Raw process snapshots stay in memory.
 
-1. Sample each process's CPU time delta (`GetProcessTimes`) at the same cadence as the system sampler.
-2. Attribute CPU package power (`PP0`) proportionally to CPU time.
-3. Attribute GPU power using per-process GPU Engine counters where available.
-4. Keep display, storage, network, and platform power in an "unattributed" bucket.
-5. Label the result **estimated** everywhere; never present it as a measured per-app wattage.
+On Windows, the desktop reuses CPU-domain readings from the existing Energy Meter sampling loop. A pair of positive, finite readings contributes their mean in watts multiplied by monotonic elapsed hours. Package power never substitutes for a missing CPU reading. A missed sample, clock jump, stale reading or suspend/resume breaks continuity. The separate CLI recorder on Windows only records CPU time.
 
-This is deliberately conservative: a useful estimate with an honest error bar is better than a fake precise number.
+On Linux, the desktop samples at ten-second intervals. Readable cumulative powercap counters provide energy deltas. The core domain takes priority. The package fallback includes some non-CPU activity and is labelled by source. No permission escalation is requested.
+
+For each usable interval, the `app-cpu-share-v1` estimate equals the selected energy pool multiplied by the application's CPU seconds divided by the sum of **all observed** CPU seconds. If no CPU activity or usable energy is observed, the interval receives no estimate. These estimates do not reconcile to whole-battery discharge and never modify the measured ledger. CPU time is not a measure of GPU, screen or peripheral use.
+
+Per-minute aggregates retain the source and number of contributing windows. Reports group executable aliases into categories before any display limit. A category can contain both attributed and CPU-only activity. Partial marks missing coverage, and a dash means no estimate. The local reporting day excludes the following midnight.

@@ -8,7 +8,7 @@ WattLedger 记录电池实际输出了多少能量，将活跃使用与睡眠分
 
 当前源码：**0.2.1** · [更新日志](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
 
-![WattLedger 仪表盘（合成演示数据）](docs/screenshot.png)
+![WattLedger 仪表盘（合成演示数据）](docs/desktop-overview.png)
 
 *合成演示数据。*
 
@@ -25,7 +25,7 @@ WattLedger 刻意做得窄：
 - **电池健康**：设计容量、满充容量、循环次数和保存的健康历史。
 - **长期历史**：SQLite，本地保存，可导出 CSV、JSON 或 Markdown。
 - **桌面端 + CLI**：Windows 用 WPF 仪表盘，Linux 用 Avalonia 桌面端，另有一个可脚本化的命令行工具。
-- **英文与简体中文界面**：在底部选择 System、English 或 简体中文；System 跟随系统语言，选择会保存。
+- **英文与简体中文界面**：在「设置 → 外观」中选择 System、English 或 简体中文；System 跟随系统语言，选择会保存。
 
 ### 对比
 
@@ -36,7 +36,7 @@ WattLedger 刻意做得窄：
 | MSI Afterburner | 偏重 GPU | 否 | 否 | 否 | 是 |
 | Powir | 否 | 电池报告 | 否 | 否 | 是 |
 | Watt's Left | 是 | 30 分钟 | 否 | 否 | 是 |
-| **WattLedger** | **是** | **是** | **是** | 计划中 | **是** |
+| **WattLedger** | **是** | **是** | **是** | 按 CPU 占比估算 | **是** |
 
 第三方工具的信息来自其公开文档；使用前请核对当前版本。
 
@@ -218,7 +218,7 @@ WattLedger 按本地优先设计：
 - **0.1**：Windows 能量账本、托盘应用、CLI、CSV / JSON / Markdown 导出、电池健康。
 - **0.2.x**：共享图表导航与统计、主题、日边界安全报告、原生 Wayland 后端、精密触控板捏合、英文 / 简体中文界面。
 - **下一步**：更广的硬件、compositor 与设备覆盖。
-- **后续**：历史 / 多日图表浏览、按应用能耗估算、异常待机提醒、更多打包方式与架构、标准化电池放电测试。
+- **后续**：历史 / 多日图表浏览、异常待机提醒、更多打包方式与架构、标准化电池放电测试。
 
 ## 限制
 
@@ -227,7 +227,7 @@ WattLedger 按本地优先设计：
 - RAPL / Energy Meter 的可用性因 CPU 和固件而异。`wattledger diag` 会显示你的机器暴露了哪些值。
 - 原生 Wayland 捏合取决于 compositor 是否暴露 pointer gestures；X11 / XWayland 保留滚轮、Ctrl + 滚轮、按钮和键盘缩放。
 - Windows 精密触控板手势取决于设备和 Windows 实际传递的输入；滚轮、Ctrl + 滚轮、按钮和键盘缩放始终可用。
-- 按应用能耗尚未实现。Windows 没有精确的公开按应用能耗 API；后续版本会用 CPU / GPU 时间占比估算，并标明这是估算。
+- 应用能耗按观测到的 CPU 时间占比估算。屏幕、存储、GPU 等功耗不能精确归到单个应用。
 - 应用未运行时的睡眠区间无法重建。Linux 的 `SleepGap` 不能证明机器真的睡眠。要保持连续历史，请让应用持续运行；Linux 支持用户级 XDG 自启动。
 - Windows 主要在 MECHREVO WUJIE（Intel Core Ultra 5 226V，Windows 11 build 26200）上测试。Linux 启动已在 Ubuntu 24.04.5 GNOME 上检查。其他机型见 [硬件支持](docs/supported-hardware.md)，欢迎提交报告。
 
@@ -247,16 +247,22 @@ MIT。参见 [LICENSE](LICENSE)。
 
 ## 按类别查看应用用量
 
-使用 `wattledger watch --apps` 开启采集，运行 `wattledger apps-report --categories` 或在两端桌面的「今日应用」勾选「按类别汇总」。悬停可查看组内成员。汇总包含所有已记录的应用，不受 CPU 前八名限制。分类仅依据可执行文件名，未识别项归到「其他」。
+在「设置 → 隐私」中开启「记录应用用量」（默认关闭）。下一个整分钟后，运行 `wattledger apps-report --categories` 或在两端桌面的「应用用量」勾选「按类别汇总」。悬停可查看组内成员。两个视图都包含全部已记录应用。蓝条表示该行占今日已记录 CPU 时间的比例，计算时也包含缺少能耗读数的应用。分类仅依据可执行文件名，未识别项归到「其他」。
 
-Wh 是有可读 powercap 数据时按 CPU 占比计算的估算值。横线表示没有估算，部分估算表示有采样时段未覆盖。这些数字不会加入实测电池总量。
+桌面端使用 Windows Energy Meter 的 CPU 域或可读的 Linux powercap 计数器，按 CPU 时间占比估算 Wh。硬件不支持时仍能比较 CPU 时间。独立的命令行采集器 `wattledger watch --apps` 在两端都能记录 CPU 时间，仅在 Linux 上采集能耗。请勿对同一数据库同时运行两个采集器。横线表示没有估算，部分估算表示有采样时段未覆盖。这些数字不会加入实测电池总量。
 
 ## 托盘行为
 
-再次启动 WattLedger 可唤回已运行的窗口。两个桌面端的托盘菜单都展示最新电量和采样异常，Windows 仍可双击打开主窗口。Linux 仅在 StatusNotifier 确认存在托盘宿主后隐藏窗口。面板或总线消失时，隐藏的窗口会恢复。
+再次启动 WattLedger 可唤回已运行的窗口。两个桌面端的托盘菜单都展示最新电量和采样异常，支持单击的托盘宿主可直接打开预览，Windows 双击可返回主窗口。再次以 --tray 启动时，已运行的窗口保持原状。Linux 仅在 StatusNotifier 确认存在托盘宿主后隐藏窗口。面板或总线消失时，隐藏的窗口会恢复。
 
-在主界面或托盘菜单中选择「快速预览」。小窗跟随实时采样更新，不加载整份报告，也不会启动第二个采样器。按 Esc 关闭小窗，或选择「打开 WattLedger」返回主界面。
+从侧栏打开的「快速预览」可以保留在桌面上。从托盘打开的预览会在失去焦点时收起。小窗跟随实时采样更新，不加载整份报告，也不会启动第二个采样器。按 Esc 关闭小窗，或选择「打开 WattLedger」返回主界面。
 
-## 登录时自动启动
+## 设置
+
+点击侧栏或托盘菜单的「设置」，或按 **Ctrl+,**，即可调整外观、启动和隐私偏好。修改立即生效，按 Esc 或点「完成」可返回上一个页面。导出与打开数据目录在「更多操作」中。窗口较窄时，侧栏自动折叠成图标。
+
+[Windows 概览](docs/overview-windows.png) · [应用用量](docs/applications.png) · [设计核对表](docs/desktop-design.md) · [Windows 设置](docs/settings-windows.png) · [Linux 设置](docs/settings-linux.png) · [快速预览](docs/quick-preview.png) · [能耗估算方法](docs/METHODOLOGY.md#8-application-usage-estimates)
+
+### 登录时自动启动
 
 自启仅为当前用户注册，由你主动开启。登录后会尝试以托盘模式运行。程序移动、数据库路径或 Linux 显示后端发生变化时，可修复或移除旧启动项。Windows 使用当前用户的 Run 注册项，系统「启动应用」仍可能单独禁用它。Linux 使用 XDG 自启文件并识别 Hidden 和 GNOME 禁用标记。没有托盘宿主时主窗口保持可见。

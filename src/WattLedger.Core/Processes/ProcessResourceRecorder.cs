@@ -47,7 +47,9 @@ public sealed class ProcessResourceRecorder
 
     /// <summary>Performs one sampling window and returns the live per-application usage.
     /// Zero-usage instances (new processes) are returned for coverage display but not stored.</summary>
-    public IReadOnlyList<AppCpuUsage> Collect()
+    public IReadOnlyList<AppCpuUsage> Collect() => CollectWindow(null);
+
+    internal IReadOnlyList<AppCpuUsage> CollectWindow(double? windowsCpuWh)
     {
         var window = Stopwatch.StartNew();
         var usages = _tracker.Collect(_provider.ReadCpuSnapshots());
@@ -75,23 +77,26 @@ public sealed class ProcessResourceRecorder
             _pending[app.Name] = (cpu + app.CpuSeconds, Math.Max(maxProcesses, app.ProcessCount), windows + 1);
         }
 
-        if (_readEnergyDomains is { } readDomains && _energyTracker is { } energyTracker)
+        // Each window has exactly one source. Windows supplies an integrated CPU-only
+        // reading, Linux supplies cumulative counters for the powercap tracker.
+        var attribution = windowsCpuWh is { } whPool
+            ? AppEnergyAttribution.AttributeWindowsCpu(apps, whPool)
+            : _readEnergyDomains is { } readDomains && _energyTracker is { } energyTracker
+                ? AppEnergyAttribution.Attribute(apps, energyTracker.Collect(readDomains()))
+                : null;
+        if (attribution is not null)
         {
-            var attribution = AppEnergyAttribution.Attribute(apps, energyTracker.Collect(readDomains()));
-            if (attribution is not null)
+            if (!_energyBySource.TryGetValue(attribution.EnergySource, out var pending))
             {
-                if (!_energyBySource.TryGetValue(attribution.EnergySource, out var pending))
-                {
-                    pending = new(StringComparer.OrdinalIgnoreCase);
-                    _energyBySource.Add(attribution.EnergySource, pending);
-                }
+                pending = new(StringComparer.OrdinalIgnoreCase);
+                _energyBySource.Add(attribution.EnergySource, pending);
+            }
 
-                foreach (var estimate in attribution.Estimates)
-                {
-                    var (wh, cpu, windows) = pending.GetValueOrDefault(estimate.AppName);
-                    pending[estimate.AppName] =
-                        (wh + estimate.EstimatedWh, cpu + estimate.CpuSeconds, windows + 1);
-                }
+            foreach (var estimate in attribution.Estimates)
+            {
+                var (wh, cpu, windows) = pending.GetValueOrDefault(estimate.AppName);
+                pending[estimate.AppName] =
+                    (wh + estimate.EstimatedWh, cpu + estimate.CpuSeconds, windows + 1);
             }
         }
 

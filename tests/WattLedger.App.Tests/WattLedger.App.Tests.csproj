@@ -19,5 +19,6 @@
     <Compile Include="../../src/WattLedger.App/SamplerStartup.cs" Link="SamplerStartup.cs" />
     <Compile Include="../../src/WattLedger.App/AutostartService.cs" Link="AutostartService.cs" />
     <Compile Include="../../src/WattLedger.Desktop/ThemePreference.cs" Link="ThemePreference.cs" />
+    <Compile Include="../../src/WattLedger.Desktop/RecordingPreference.cs" Link="RecordingPreference.cs" />
   </ItemGroup>
 </Project>

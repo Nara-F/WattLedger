@@ -55,6 +55,7 @@ public partial class App
                 Resources[key] = brush;
             }
         }
+        _preview?.RefreshTheme();
         ThemeChanged?.Invoke(this, EventArgs.Empty);
     }
 

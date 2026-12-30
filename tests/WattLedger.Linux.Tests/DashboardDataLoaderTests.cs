@@ -115,12 +115,15 @@ public sealed class DashboardDataLoaderTests
         ]);
 
         var snapshot = new DashboardDataLoader(fixture.Service).Load(start);
-        Assert.Equal(8, snapshot.Apps.Count);
+        Assert.Equal(10, snapshot.Apps.Count);
+        Assert.Equal(1d, snapshot.Apps.Sum(x => x.CpuShare!.Value), 8);
+        Assert.Equal(1d, snapshot.Categories.Sum(x => x.CpuShare!.Value), 8);
         var browsers = snapshot.Categories.First();
         Assert.Equal("Browsers", browsers.Name);
         Assert.Equal("firefox, chrome", browsers.Details);
         Assert.Equal(1.5, browsers.Wh);
         Assert.Equal("0m 15s", browsers.Cpu);
+        Assert.Equal(15d / 495, browsers.CpuShare);
         Assert.True(browsers.Partial);
         Assert.Null(snapshot.Categories.Last().Wh);
     }

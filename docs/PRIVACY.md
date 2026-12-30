@@ -16,6 +16,10 @@ On Windows, data is stored in:
 
 On Linux the default is `$XDG_DATA_HOME/wattledger/wattledger.db`, falling back to `~/.local/share/wattledger/wattledger.db`. The desktop app and CLI share that platform's database. An explicit `--db` path overrides the default. Unsupported Linux fields such as RAPL, brightness, and foreground process remain unavailable.
 
+## Application recording
+
+**Settings → Privacy → Record app usage** is off by default. Enabling it stores per-minute aggregates in the selected local database, including executable names, CPU seconds, process counts, coverage and available energy estimates with their source. Raw process snapshots, command lines and window titles are not stored by this recorder. The preference applies to the desktop for this user, including later launches with a different database. Turning it off flushes the current minute and stops future collection. It does not erase existing rows or change separate foreground-process readings.
+
 ## What it does not do
 
 - No network connections.

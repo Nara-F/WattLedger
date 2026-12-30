@@ -8,7 +8,7 @@ WattLedger records how much energy your battery actually delivers, separates act
 
 Current source: **0.2.1** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
 
-![WattLedger dashboard with synthetic demonstration data](docs/screenshot.png)
+![WattLedger dashboard with synthetic demonstration data](docs/desktop-overview.png)
 
 *Synthetic demonstration data.*
 
@@ -25,7 +25,7 @@ WattLedger is deliberately narrow:
 - **Battery health:** design capacity, full-charge capacity, cycle count and stored health history.
 - **Long-term history:** SQLite, local-only, exportable to CSV, JSON or Markdown.
 - **Desktop app + CLI:** a WPF dashboard on Windows, an Avalonia desktop app on Linux, and a scriptable command-line interface.
-- **English and Simplified Chinese UI:** choose System, English or 简体中文 in the footer; the choice persists across restarts.
+- **English and Simplified Chinese UI:** choose System, English or 简体中文 under **Settings → Appearance**. The choice persists across restarts.
 
 ### How it compares
 
@@ -36,7 +36,7 @@ WattLedger is deliberately narrow:
 | MSI Afterburner | GPU-centric | no | no | no | yes |
 | Powir | no | battery report | no | no | yes |
 | Watt's Left | yes | 30 min | no | no | yes |
-| **WattLedger** | **yes** | **yes** | **yes** | planned | **yes** |
+| **WattLedger** | **yes** | **yes** | **yes** | CPU-share estimate | **yes** |
 
 Third-party rows summarize public documentation; check current versions before relying on them.
 
@@ -218,7 +218,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 - **0.1:** Windows energy journal, tray app, CLI, CSV/JSON/Markdown export, battery health.
 - **0.2.x:** shared chart navigation and statistics, themes, day-boundary-safe reports, native Wayland backend, precision-touchpad pinch, English/Simplified Chinese UI.
 - **Next:** broader hardware, compositor and device coverage.
-- **Later:** historical/multi-day chart navigation, per-app estimated attribution, standby alerts, additional packaging and architectures, standardized battery-rundown validation.
+- **Later:** historical/multi-day chart navigation, standby alerts, additional packaging and architectures, standardized battery-rundown validation.
 
 ## Limitations
 
@@ -227,7 +227,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md).
 - RAPL / Energy Meter availability varies by CPU and firmware. `wattledger diag` shows what your machine exposes.
 - Native Wayland pinch depends on the compositor exposing pointer gestures; X11/XWayland keeps wheel, Ctrl+scroll, button and keyboard zoom.
 - Windows precision-touchpad gestures depend on what the device and Windows deliver; wheel, Ctrl+scroll, buttons and keyboard zoom remain available.
-- Per-app energy attribution is not implemented. Windows does not provide a precise public per-app energy API; a later version will use CPU/GPU time-share estimates and label them as estimates.
+- Per-app estimates reflect observed CPU time. Display, storage, GPU and other system activity cannot be reliably assigned to individual applications.
 - If the app is not running during a sleep period, that interval cannot be reconstructed. A Linux `SleepGap` is not proof that the machine slept. Keep the app running for continuous history; Linux supports user-scoped XDG autostart.
 - Windows testing is primarily on a MECHREVO WUJIE (Intel Core Ultra 5 226V, Windows 11 build 26200). Linux startup has been checked on Ubuntu 24.04.5 GNOME. See [supported hardware](docs/supported-hardware.md); community reports for other laptops are welcome.
 
@@ -247,16 +247,22 @@ MIT. See [LICENSE](LICENSE).
 
 ## Usage by category
 
-Use `wattledger watch --apps` to opt in, then `wattledger apps-report --categories` or **Apps today → Group by category** on either desktop. Hover a group to inspect its members. Groups include every recorded app, even beyond the eight most CPU-active entries. Classification uses executable names only. Unrecognized names stay in Other.
+Go to **Settings → Privacy → Record app usage** (off by default). After the next minute, use `wattledger apps-report --categories` or **Applications → Group by category** on either desktop. Hover a group to inspect its members. Both views cover every recorded app. Bars show the fraction of today's recorded CPU time, including apps with no energy counters. Classification uses executable names only. Unrecognized names stay in Other.
 
-Wh are CPU-share estimates where powercap readings exist. A dash means unavailable, and partial means some CPU windows lacked attribution. These estimates never add to measured battery totals.
+The desktop estimates Wh from the CPU domain of Windows Energy Meter or readable Linux powercap counters. When no supported counter is available, you can still compare CPU time. The separate CLI recorder `wattledger watch --apps` reads CPU time on both platforms and energy counters on Linux only. Do not run a second recorder against the same database. A dash means unavailable, and partial means some CPU windows lacked attribution. These estimates never add to measured battery totals.
 
 ## Tray behavior
 
-Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. Windows keeps double-click to open the dashboard. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
+Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. A primary click opens the live preview where the shell supports it. Double-click in Windows to open the main window. Repeating a background launch with --tray leaves the existing window alone. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
 
-Choose **Quick preview** from the dashboard or tray menu. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.
+Choose **Quick preview** from the sidebar for a persistent panel. A preview opened from the tray dismisses on focus loss. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.
 
-## Start at login
+## Settings
+
+Open **Settings** in the sidebar or tray menu, or press **Ctrl+,**. Appearance, startup and privacy changes take effect immediately. Press Escape or choose **Done** to return to your previous page. Choose **Actions** to export or open the data folder. The sidebar collapses to icons on narrow windows.
+
+[Windows overview](docs/overview-windows.png) · [Applications](docs/applications.png) · [Design checks](docs/desktop-design.md) · [Windows settings](docs/settings-windows.png) · [Linux settings](docs/settings-linux.png) · [Quick preview](docs/quick-preview.png) · [Attribution method](docs/METHODOLOGY.md#8-application-usage-estimates)
+
+### Start at login
 
 Registration is per user, opt-in and starts with the tray flag after sign-in. A moved executable, changed database or different Linux backend offers repair or removal. Windows uses the current user's Run key. Startup Apps can independently suppress it. Linux uses an XDG autostart file and respects Hidden and GNOME's disabled flag. If the desktop lacks a tray host the window remains visible.

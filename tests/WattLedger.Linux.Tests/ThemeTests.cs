@@ -11,6 +11,30 @@ namespace WattLedger.Linux.Tests;
 
 public sealed class ThemeTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Text_and_primary_actions_keep_readable_contrast(bool dark)
+    {
+        var palette = ThemePalette.Colors(dark);
+        static double Linear(byte channel)
+        {
+            var value = channel / 255d;
+            return value <= .04045 ? value / 12.92 : Math.Pow((value + .055) / 1.055, 2.4);
+        }
+        static double Luminance(Color c) => .2126 * Linear(c.R) + .7152 * Linear(c.G) + .0722 * Linear(c.B);
+        static double Contrast(string front, string back)
+        {
+            var a = Luminance(Color.Parse(front));
+            var b = Luminance(Color.Parse(back));
+            return (Math.Max(a, b) + .05) / (Math.Min(a, b) + .05);
+        }
+        foreach (var background in new[] { "WindowBackgroundBrush", "CardBrush", "SidebarBrush" })
+            foreach (var foreground in new[] { "TextBrush", "MutedBrush" })
+                Assert.True(Contrast(palette[foreground], palette[background]) >= 4.5, foreground + " on " + background);
+        Assert.True(Contrast("#FFFFFF", palette["AccentButtonBrush"]) >= 4.5);
+    }
+
     [AvaloniaFact]
     public void ThemeChangesUpdateLiveBrushesAndChartRendering()
     {
@@ -37,7 +61,7 @@ public sealed class ThemeTests
                 app.RequestedThemeVariant = variant;
                 ThemeResources.Refresh(app);
                 window.UpdateLayout();
-                Assert.Equal(variant == ThemeVariant.Light ? Color.Parse("#FFFFFF") : Color.Parse("#14181F"), background.Color);
+                Assert.Equal(variant == ThemeVariant.Light ? Color.Parse("#FFFFFF") : Color.Parse("#242427"), background.Color);
                 Assert.Same(label, ThemeResources.Brush("ChartLabelBrush"));
                 panel.Measure(new Size(480, 200));
                 panel.Arrange(new Rect(0, 0, 480, 200));

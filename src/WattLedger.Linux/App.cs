@@ -31,7 +31,7 @@ public sealed partial class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             var options = AppOptions.Parse(desktop.Args ?? Array.Empty<string>());
-            _singleInstance = SingleInstance.TryStart(ShowExistingInstance);
+            _singleInstance = SingleInstance.TryStart(ShowExistingInstance, activateExisting: !options.StartInTray);
             if (_singleInstance is null)
             {
                 base.OnFrameworkInitializationCompleted();
