@@ -8,6 +8,9 @@ internal sealed class TrayHostDetector : IAsyncDisposable
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
     private DBusConnection? _connection;
     private IDisposable? _subscription;
+    private IDisposable? _hostSubscription;
+    private readonly object _stateLock = new();
+    private int _revision;
     private bool _disposed;
     private int _availabilityState = -1;
 
@@ -44,7 +47,6 @@ internal sealed class TrayHostDetector : IAsyncDisposable
                 Path = "/org/freedesktop/DBus",
                 Arg0 = TrayHostState.WatcherName
             };
-            var signalRevision = 0;
             _subscription = await connection.AddMatchAsync<string[]>(
                 rule,
                 static (message, _) =>
@@ -61,40 +63,108 @@ internal sealed class TrayHostDetector : IAsyncDisposable
                     }
 
                     var values = notification.Value;
-                    Interlocked.Increment(ref signalRevision);
                     if (values.Length == 3 && TrayHostState.ApplyOwnerChanged(values[0], values[2]) is { } available)
                     {
-                        SetAvailability(available);
+                        if (!available) SetAvailability(false);
+                        else _ = CheckHostAsync(connection, CancellationToken.None);
                     }
                 },
                 flags: ObserverFlags.None,
                 emitOnCapturedContext: false).AsTask().WaitAsync(TimeSpan.FromSeconds(3), cancellationToken).ConfigureAwait(false);
 
-            var revisionBeforeCheck = Volatile.Read(ref signalRevision);
-            var hasWatcher = await HasWatcherAsync(connection, cancellationToken).ConfigureAwait(false);
-            if (revisionBeforeCheck == Volatile.Read(ref signalRevision))
-            {
-                SetAvailability(hasWatcher);
-            }
+            // A watcher can outlive the actual panel. Only hide when it confirms
+            // that a StatusNotifierHost is registered to display the icon.
+            _hostSubscription = await connection.AddMatchAsync<bool>(
+                new MatchRule
+                {
+                    Type = MessageType.Signal,
+                    Sender = TrayHostState.WatcherName,
+                    Interface = TrayHostState.WatcherName,
+                    Path = "/StatusNotifierWatcher"
+                },
+                static (message, _) => message.MemberAsString is
+                    "StatusNotifierHostRegistered" or "StatusNotifierHostUnregistered",
+                notification =>
+                {
+                    if (!notification.HasValue) NotifyConnectionLost();
+                    else if (notification.Value) _ = CheckHostAsync(connection, CancellationToken.None);
+                },
+                flags: ObserverFlags.None,
+                emitOnCapturedContext: false).AsTask().WaitAsync(TimeSpan.FromSeconds(3), cancellationToken).ConfigureAwait(false);
+
+            await CheckHostAsync(connection, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
-            _subscription?.Dispose();
-            _subscription = null;
-            _connection?.Dispose();
-            _connection = null;
+            ReleaseConnection();
             throw;
         }
         finally { _lifecycle.Release(); }
     }
 
+    private async Task CheckHostAsync(DBusConnection connection, CancellationToken cancellationToken)
+    {
+        int revision;
+        lock (_stateLock) revision = ++_revision;
+        bool available;
+        try
+        {
+            available = await HasWatcherAsync(connection, cancellationToken).ConfigureAwait(false)
+                && await HasHostAsync(connection, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Missing properties, a bus timeout, or a disappearing panel must
+            // never strand the user in a hidden window.
+            available = false;
+        }
+        lock (_stateLock)
+        {
+            if (revision == _revision && ReferenceEquals(_connection, connection))
+            {
+                SetAvailability(available);
+            }
+        }
+    }
+
     internal void SetAvailability(bool available)
     {
-        Interlocked.Exchange(ref _availabilityState, available ? 1 : 0);
-        AvailabilityChanged?.Invoke(this, available);
+        lock (_stateLock)
+        {
+            _revision++;
+            var next = available ? 1 : 0;
+            if (Interlocked.Exchange(ref _availabilityState, next) != next)
+                AvailabilityChanged?.Invoke(this, available);
+        }
     }
 
     internal void NotifyConnectionLost() => SetAvailability(TrayHostState.ConnectionLost());
+
+    private static async Task<bool> HasHostAsync(DBusConnection connection, CancellationToken cancellationToken)
+    {
+        MessageBuffer message;
+        using (var writer = connection.GetMessageWriter())
+        {
+            writer.WriteMethodCallHeader(
+                destination: TrayHostState.WatcherName,
+                path: "/StatusNotifierWatcher",
+                @interface: "org.freedesktop.DBus.Properties",
+                signature: "ss",
+                member: "Get");
+            writer.WriteString(TrayHostState.WatcherName);
+            writer.WriteString("IsStatusNotifierHostRegistered");
+            message = writer.CreateMessage();
+        }
+
+        return await connection.CallMethodAsync(message,
+            static (reply, _) =>
+            {
+                var reader = reply.GetBodyReader();
+                reader.ReadSignature("b");
+                return reader.ReadBool();
+            })
+            .WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
+    }
 
     private static async Task<bool> HasWatcherAsync(DBusConnection connection, CancellationToken cancellationToken)
     {
@@ -116,6 +186,22 @@ internal sealed class TrayHostDetector : IAsyncDisposable
             .WaitAsync(TimeSpan.FromSeconds(2), cancellationToken).ConfigureAwait(false);
     }
 
+    private void ReleaseConnection()
+    {
+        var connection = _connection;
+        lock (_stateLock)
+        {
+            _connection = null;
+            _revision++;
+        }
+        _hostSubscription?.Dispose();
+        _subscription?.Dispose();
+        connection?.Dispose();
+        _hostSubscription = null;
+        _subscription = null;
+        SetAvailability(false);
+    }
+
     public async ValueTask DisposeAsync()
     {
         await _lifecycle.WaitAsync().ConfigureAwait(false);
@@ -123,10 +209,7 @@ internal sealed class TrayHostDetector : IAsyncDisposable
         {
             if (_disposed) return;
             _disposed = true;
-            _subscription?.Dispose();
-            _connection?.Dispose();
-            _subscription = null;
-            _connection = null;
+            ReleaseConnection();
         }
         finally { _lifecycle.Release(); }
     }
