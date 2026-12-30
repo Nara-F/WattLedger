@@ -18,7 +18,7 @@ using WattLedger.Core.Time;
 
 namespace WattLedger.Linux;
 
-internal sealed class MainWindow : Window
+internal sealed partial class MainWindow : Window
 {
     private readonly WattLedgerService _service;
     private bool _startInTray;
@@ -61,8 +61,6 @@ internal sealed class MainWindow : Window
     private readonly TextBlock _selectionSummary = DetailText("Choose Select and drag across the chart, or enter two times to calculate a range.");
     private readonly TextBox _selectionStart = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
     private readonly TextBox _selectionEnd = new() { PlaceholderText = "HH:mm:ss", Width = 98, FontSize = 11 };
-    private readonly MenuItem _startupMenuItem;
-    private readonly MenuItem _removeStartup;
     private readonly TrayIcon _trayIcon;
     private NativeMenuItem? _trayStatus;
     private PreviewWindow? _preview;
@@ -94,7 +92,8 @@ internal sealed class MainWindow : Window
         bool startInTray,
         Action shutdown,
         bool monitorTrayHost = true,
-        TrayHostDetector? trayHostDetector = null)
+        TrayHostDetector? trayHostDetector = null,
+        RecordingPreference? recordingPreference = null)
     {
         _service = service;
         _dataLoader = new DashboardDataLoader(service);
@@ -102,11 +101,14 @@ internal sealed class MainWindow : Window
         _monitorTrayHost = monitorTrayHost;
         _trayHostDetector = trayHostDetector ?? new TrayHostDetector();
         _shutdown = shutdown;
-        _startupMenuItem = ActionMenuItem("Start at login", ToggleStartup);
-        _removeStartup = ActionMenuItem("Disable start at login", () => ChangeStartup(false));
+        _recording = recordingPreference ?? new RecordingPreference();
+        _recordApps.IsChecked = _recording.Load();
+        _service.SetAppRecording(_recordApps.IsChecked == true);
+        KeyDown += OnSettingsKey;
         UpdateStartup();
         Activated += (_, _) => UpdateStartup();
         Title = "WattLedger";
+        Background = Brush("WindowBackgroundBrush");
         Width = 1120;
         Height = 800;
         MinWidth = 740;
@@ -201,25 +203,23 @@ internal sealed class MainWindow : Window
 
     private Control CreateContent()
     {
-        var scroll = new ScrollViewer
+        _dashboard.Content = new StackPanel
         {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = new StackPanel
+            Spacing = 14,
+            Margin = new Thickness(20, 16, 20, 20),
+            Children =
             {
-                Spacing = 18,
-                Margin = new Thickness(26, 22, 26, 20),
-                Children =
-                {
-                    CreateHeader(),
-                    CreateMetricGrid(),
-                    CreateChartPanel(),
-                    CreateLedgerPanel(),
-                    CreateAppsPanel(),
-                    CreateFooter()
-                }
+                CreateHeader(),
+                CreateMetricGrid(),
+                CreateChartPanel(),
+                CreateLedgerPanel(),
+                CreateAppsPanel(),
+                _status,
+                _platformStatus
             }
         };
-        return scroll;
+        _settings.Content = CreateSettings();
+        return new Grid { Children = { _dashboard, _settings } };
     }
 
     private Control CreateHeader()
@@ -262,8 +262,22 @@ internal sealed class MainWindow : Window
             Child = stateContents,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Grid.SetColumn(statePill, 1);
-        header.Children.Add(statePill);
+        _settingsButton = ActionButton("Settings", () => ShowSettings(true));
+        _settingsButton.Name = "OpenSettings";
+        var tools = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Spacing = 8,
+            Children = { statePill, ActionButton("Quick preview", ShowPreview), CreateApplicationMenu(), _settingsButton }
+        };
+        foreach (var control in tools.Children)
+        {
+            control.Margin = new Thickness(0);
+            control.VerticalAlignment = VerticalAlignment.Center;
+        }
+        Grid.SetColumn(tools, 1);
+        header.Children.Add(tools);
         return header;
     }
 
@@ -272,13 +286,15 @@ internal sealed class MainWindow : Window
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,*,*,*"),
-            ColumnSpacing = 12
+            ColumnSpacing = 0
         };
         AddMetric(grid, 0, "LIVE POWER", _power, _powerDetail);
         AddMetric(grid, 1, "BATTERY", _battery, _batteryDetail);
         AddMetric(grid, 2, "TIME LEFT", _remaining, _remainingDetail);
         AddMetric(grid, 3, "TODAY", _today, _todayDetail);
-        return grid;
+        var group = PanelBorder(grid);
+        group.Padding = new Thickness(0, 16);
+        return group;
     }
 
     private static void AddMetric(Grid grid, int column, string label, TextBlock value, TextBlock detail)
@@ -287,7 +303,7 @@ internal sealed class MainWindow : Window
         stack.Children.Add(new TextBlock
         {
             [!TextBlock.TextProperty] = Localized(label),
-            FontSize = 10,
+            FontSize = 12,
             FontWeight = FontWeight.SemiBold,
             Foreground = Brush("MutedBrush")
         });
@@ -297,10 +313,8 @@ internal sealed class MainWindow : Window
         {
             Background = Brush("CardBrush"),
             BorderBrush = Brush("BorderBrush"),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(15),
-            MinHeight = 128,
-            Padding = new Thickness(15, 13),
+            BorderThickness = new Thickness(column == 0 ? 0 : 1, 0, 0, 0),
+            Padding = new Thickness(18, 2),
             Child = stack
         };
         Grid.SetColumn(card, column);
@@ -502,7 +516,7 @@ internal sealed class MainWindow : Window
     {
         var panel = new StackPanel { Spacing = 10 };
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        header.Children.Add(PanelHeading("TODAY’S LEDGER"));
+        header.Children.Add(ValueText("TODAY’S LEDGER", 15, "TextBrush"));
         _sampleCount.HorizontalAlignment = HorizontalAlignment.Right;
         Grid.SetColumn(_sampleCount, 1);
         header.Children.Add(_sampleCount);
@@ -563,36 +577,22 @@ internal sealed class MainWindow : Window
         string[] headings = ["App / category", "CPU time", "Est. energy"];
         for (var index = 0; index < headings.Length; index++)
         {
-            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 9, Foreground = Brush("MutedBrush") };
+            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 11, Foreground = Brush("MutedBrush") };
             Grid.SetColumn(label, index);
             grid.Children.Add(label);
         }
         return grid;
     }
 
-    private Control CreateFooter()
-    {
-        var bar = new WrapPanel();
-        bar.Children.Add(ActionButton("Quick preview", ShowPreview));
-        bar.Children.Add(ActionMenu("Application",
+    private Control CreateApplicationMenu() =>
+        ActionMenu("Application",
             ActionMenuItem("Export CSV", () => ExportAsync("csv")),
             ActionMenuItem("Export Markdown", () => ExportAsync("md")),
             ActionMenuItem("Export JSON", () => ExportAsync("json")),
             new Separator(),
             ActionMenuItem("Open data folder", OpenDataFolder),
-            _startupMenuItem,
-            _removeStartup,
-            new Separator(),
             ActionMenuItem("Hide to tray", HideToTrayAsync),
-            ActionMenuItem("Quit", Quit)));
-        bar.Children.Add(CreateThemeSelector());
-        bar.Children.Add(CreateLanguageSelector());
-        var footer = new StackPanel { Spacing = 9 };
-        footer.Children.Add(bar);
-        footer.Children.Add(_status);
-        footer.Children.Add(_platformStatus);
-        return footer;
-    }
+            ActionMenuItem("Quit", Quit));
 
     private Control CreateThemeSelector()
     {
@@ -601,8 +601,8 @@ internal sealed class MainWindow : Window
             ItemsSource = Enum.GetValues<ThemeMode>(),
             ItemTemplate = new FuncDataTemplate<ThemeMode>((mode, _) => DetailText(mode.ToString())),
             SelectedItem = (Application.Current as App)?.CurrentThemeMode ?? ThemeMode.System,
-            Width = 112,
-            Margin = new Thickness(0, 0, 8, 8)
+            Width = 164,
+            Margin = new Thickness(0)
         };
         selector.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Color theme"));
         selector.Bind(ToolTip.TipProperty, Localized("Color theme: System follows the desktop appearance"));
@@ -612,19 +612,11 @@ internal sealed class MainWindow : Window
             try { app.SetThemeMode(mode); }
             catch (Exception ex)
             {
-                SetPlatformMessage("Could not save theme preference: {0}", ex.Message);
+                SettingsError("Could not save theme preference: {0}", ex.Message);
                 selector.SelectedItem = app.CurrentThemeMode;
             }
         };
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                new TextBlock { [!TextBlock.TextProperty] = Localized("Theme"), Foreground = Brush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 8) },
-                selector
-            }
-        };
+        return selector;
     }
 
     private Control CreateLanguageSelector()
@@ -633,8 +625,8 @@ internal sealed class MainWindow : Window
         {
             ItemsSource = Enum.GetValues<AppLanguage>(),
             SelectedItem = AppText.CurrentLanguage,
-            Width = 132,
-            Margin = new Thickness(0, 0, 8, 8),
+            Width = 164,
+            Margin = new Thickness(0),
             ItemTemplate = new FuncDataTemplate<AppLanguage>((language, _) =>
                 DetailText(language == AppLanguage.System ? "System" : language == AppLanguage.English ? "English" : "简体中文"))
         };
@@ -645,19 +637,11 @@ internal sealed class MainWindow : Window
             try { AppText.SetLanguage(language); }
             catch (Exception ex)
             {
-                SetPlatformMessage("Could not save language preference: {0}", ex.Message);
+                SettingsError("Could not save language preference: {0}", ex.Message);
                 selector.SelectedItem = AppText.CurrentLanguage;
             }
         };
-        return new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            Children =
-            {
-                new TextBlock { [!TextBlock.TextProperty] = Localized("Language"), Foreground = Brush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 8) },
-                selector
-            }
-        };
+        return selector;
     }
 
     private static Binding Localized(string text) => new(nameof(AppText.Revision))
@@ -692,7 +676,7 @@ internal sealed class MainWindow : Window
             {
                 [!MenuItem.HeaderProperty] = Localized(text),
                 Padding = new Thickness(12, 7),
-                FontSize = 11,
+                FontSize = 12,
                 ItemsSource = items
             }
         }
@@ -705,7 +689,8 @@ internal sealed class MainWindow : Window
             [!Button.ContentProperty] = Localized(text),
             Margin = new Thickness(0, 0, 8, 8),
             Padding = new Thickness(12, 7),
-            FontSize = 11,
+            FontSize = 12,
+            CornerRadius = new CornerRadius(9),
             Background = Brush("ButtonBrush"),
             Foreground = Brush("TextBrush"),
             BorderBrush = Brush("BorderBrush"),
@@ -920,7 +905,7 @@ internal sealed class MainWindow : Window
         TrayIcon.SetIcons(Application.Current!, new TrayIcons());
     }
 
-    private void OnStatusUpdated(object? sender, LedgerStatus status) => Post(() =>
+    internal void OnStatusUpdated(object? sender, LedgerStatus status) => Post(() =>
     {
         _latestStatus = status;
         _samplingError = false;
@@ -1123,7 +1108,7 @@ internal sealed class MainWindow : Window
         {
             _appsRows.Children.Add(new TextBlock
             {
-                [!TextBlock.TextProperty] = Localized("No application usage recorded yet."),
+                [!TextBlock.TextProperty] = Localized(_recordApps.IsChecked == true ? "No application usage recorded yet." : "Turn on app recording in Settings to see usage here."),
                 Foreground = Brush("MutedBrush"),
                 FontSize = 11,
                 Margin = new Thickness(12, 10)
@@ -1176,7 +1161,7 @@ internal sealed class MainWindow : Window
         string[] headings = ["START", "END", "STATE", "DURATION", "BATTERY", "ENERGY", "AVG W"];
         for (var index = 0; index < headings.Length; index++)
         {
-            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 9, Foreground = Brush("MutedBrush") };
+            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 11, Foreground = Brush("MutedBrush") };
             Grid.SetColumn(label, index);
             grid.Children.Add(label);
         }
@@ -1205,7 +1190,7 @@ internal sealed class MainWindow : Window
         };
         for (var index = 0; index < fields.Length; index++)
         {
-            var text = new TextBlock { Text = fields[index], FontSize = 10, Foreground = Brush("TextBrush") };
+            var text = new TextBlock { Text = fields[index], FontSize = 12, Foreground = Brush("TextBrush") };
             Grid.SetColumn(text, index);
             grid.Children.Add(text);
         }
@@ -1320,32 +1305,16 @@ internal sealed class MainWindow : Window
         }
     }
 
-    private void UpdateStartup()
-    {
-        var state = StartupRegistration.GetState(_service.DatabasePath);
-        _startupMenuItem.Header = AppText.Get(state switch
-        {
-            StartupState.Enabled => "Disable start at login",
-            StartupState.NeedsRepair => "Repair login command",
-            StartupState.Unavailable => "Login registration unavailable",
-            _ => "Start at login"
-        });
-        _startupMenuItem.IsEnabled = state != StartupState.Unavailable;
-        _removeStartup.IsVisible = state == StartupState.NeedsRepair;
-    }
-
-    private void ToggleStartup() => ChangeStartup(StartupRegistration.GetState(_service.DatabasePath) != StartupState.Enabled);
-
     private void ChangeStartup(bool enabled)
     {
         try
         {
             StartupRegistration.SetEnabled(enabled, _service.DatabasePath);
-            SetPlatformMessage(enabled ? "WattLedger will start at login." : "Start at login disabled.");
+            _settingsError.Text = "";
         }
         catch (Exception ex)
         {
-            SetPlatformMessage("Could not update start-at-login setting: {0}", ex.Message);
+            SettingsError("Could not update start-at-login setting: {0}", ex.Message);
         }
         finally { UpdateStartup(); }
     }
@@ -1354,6 +1323,7 @@ internal sealed class MainWindow : Window
     {
         if (_disposed) return;
         _startInTray = false;
+        if (_settings.IsVisible) ShowSettings(false);
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
@@ -1397,7 +1367,7 @@ internal sealed class MainWindow : Window
     private static TextBlock DetailText(string value) => new()
     {
         [!TextBlock.TextProperty] = Localized(value),
-        FontSize = 10,
+        FontSize = 12,
         Foreground = Brush("MutedBrush"),
         TextWrapping = TextWrapping.Wrap
     };

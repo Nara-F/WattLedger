@@ -97,8 +97,19 @@ public sealed class LocalizationTests
             Assert.Equal(numberCulture, CultureInfo.CurrentCulture);
             Assert.Equal("fallback message", AppText.Get("fallback message"));
             Assert.Equal("raw error {detail}", AppText.Format("raw error {detail}"));
+            var settings = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "OpenSettings");
+            settings.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
             Assert.Equal(AppLanguage.SimplifiedChinese, window.GetVisualDescendants().OfType<ComboBox>()
                 .Single(control => control.SelectedItem is AppLanguage).SelectedItem);
+
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "记录应用用量");
+            var done = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "CloseSettings");
+            done.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            window.UpdateLayout();
+            Assert.Same(chart, window.GetVisualDescendants().OfType<PowerChart>().Single());
+            Assert.Equal(range, chart.VisibleRange);
+            Assert.Equal(selection.Start, chart.Selection!.Start);
 
             if (Environment.GetEnvironmentVariable("WATTLEDGER_LOCALIZATION_SCREENSHOT") is { Length: > 0 } path)
             {

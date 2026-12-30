@@ -25,6 +25,32 @@ public sealed class ThemePreferenceTests
     }
 
     [Fact]
+    public void AppRecordingRequiresExplicitOptInAndPreservesOtherPreferences()
+    {
+        var directory = Directory.CreateTempSubdirectory("wattledger-prefs-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "preferences.json");
+            var recording = new RecordingPreference(path);
+            Assert.False(recording.Load());
+            foreach (var invalid in new[] { "null", "invalid", "[]", "{\"recordAppUsage\":\"true\"}", "{\"recordAppUsage\":1}" })
+            {
+                File.WriteAllText(path, invalid);
+                Assert.False(recording.Load());
+            }
+            File.WriteAllText(path, "{\"custom\":42}");
+            recording.Save(true);
+            new ThemePreference(path).Save(ThemeMode.Dark);
+            Assert.True(new RecordingPreference(path).Load());
+            recording.Save(false);
+            Assert.False(recording.Load());
+            Assert.Equal(ThemeMode.Dark, new ThemePreference(path).Load());
+            Assert.Equal(42, JsonNode.Parse(File.ReadAllText(path))!["custom"]!.GetValue<int>());
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
     public void ThemePreferenceDefaultsToSystemForMissingOrMalformedSettings()
     {
         var directory = Directory.CreateTempSubdirectory("wattledger-theme-");

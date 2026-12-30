@@ -222,5 +222,17 @@
   "Close": "关闭",
   "Sampling interrupted": "采样中断",
   "Repair login command": "修复登录启动项",
-  "Login registration unavailable": "无法读取登录启动项"
+  "Login registration unavailable": "无法读取登录启动项",
+  "Settings": "设置",
+  "Done": "完成",
+  "Appearance": "外观",
+  "Startup": "启动",
+  "Privacy": "隐私",
+  "Start in the tray after signing in.": "登录后在托盘中启动。",
+  "Record app usage": "记录应用用量",
+  "Store app names and CPU time locally. Energy estimates require supported counters.": "在本机保存应用名和 CPU 时间。估算能耗需要硬件计数器支持。",
+  "Could not save recording preference": "无法保存应用记录偏好",
+  "Turn on app recording in Settings to see usage here.": "在「设置」中开启「记录应用用量」后，这里会显示用量。",
+  "On": "开",
+  "Off": "关"
 }

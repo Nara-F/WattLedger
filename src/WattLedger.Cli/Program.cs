@@ -391,7 +391,7 @@ internal static class Program
         AnsiConsole.MarkupLine(categories
             ? "[grey]Categories use executable names. Apps counts distinct names. Sorted by estimated energy, then CPU time.[/]"
             : "[grey]Coverage counts recorded CPU windows.[/]");
-        AnsiConsole.MarkupLine("[grey]Est. energy uses app-cpu-share-v1 on powercap domains. Partial means some CPU windows lack estimates. A dash means no estimate is available.[/]");
+        AnsiConsole.MarkupLine("[grey]Est. energy uses app-cpu-share-v1 with the listed energy sources. Partial means some CPU windows lack estimates. A dash means no estimate is available.[/]");
         return 0;
 
         static string Estimate(double? wh, string sources, bool partial) => wh.HasValue

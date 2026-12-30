@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -21,6 +22,7 @@ public partial class MainWindow : Window
 {
     private readonly WattLedgerService _service;
     private readonly MainViewModel _viewModel;
+    private readonly RecordingPreference _recordingPreference = new();
     private DispatcherTimer? _liveTimer;
     private DispatcherTimer? _reportTimer;
     private bool _loaded;
@@ -44,6 +46,9 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _service = service;
+        var recording = _recordingPreference.Load();
+        RecordAppUsage.IsChecked = recording;
+        _service.SetAppRecording(recording);
         _viewModel = new MainViewModel(service);
         DataContext = _viewModel;
         UpdatePreferenceSelectors();
@@ -169,6 +174,7 @@ public partial class MainWindow : Window
     public void ShowFromTray()
     {
         Show();
+        if (SettingsPage.IsVisible) ShowSettings(false);
         if (WindowState == WindowState.Minimized)
         {
             WindowState = WindowState.Normal;
@@ -221,6 +227,58 @@ public partial class MainWindow : Window
     }
 
     private void Preview_Click(object sender, RoutedEventArgs e) => (Application.Current as App)?.ShowPreview();
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled) return;
+        if (e.Key == Key.OemComma && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            ShowSettings(true);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape && SettingsPage.IsVisible)
+        {
+            ShowSettings(false);
+            e.Handled = true;
+        }
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => ShowSettings(true);
+    private void Done_Click(object sender, RoutedEventArgs e) => ShowSettings(false);
+
+    private void ShowSettings(bool open)
+    {
+        DashboardPage.Visibility = DashboardActions.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        SettingsPage.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (open)
+        {
+            UpdateAutostartButton();
+            SettingsPage.ScrollToTop();
+            DoneButton.Focus();
+        }
+        else
+        {
+            SettingsButton.Focus();
+            RefreshIfVisible();
+        }
+    }
+
+    private void RecordAppUsage_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = RecordAppUsage.IsChecked == true;
+        try
+        {
+            _recordingPreference.Save(enabled);
+            _service.SetAppRecording(enabled);
+            InvalidateReport();
+        }
+        catch (Exception ex)
+        {
+            RecordAppUsage.IsChecked = !enabled;
+            MessageBox.Show(this, ex.Message, Get("Could not save recording preference"), MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
 
     private void Hide_Click(object sender, RoutedEventArgs e) => Hide();
 
@@ -317,8 +375,9 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Autostart_Click(object sender, RoutedEventArgs e) =>
-        ChangeStartup(AutostartService.GetState(_service.DatabasePath) != StartupState.Enabled);
+    private void LoginSwitch_Click(object sender, RoutedEventArgs e) => ChangeStartup(LoginSwitch.IsChecked == true);
+
+    private void Autostart_Click(object sender, RoutedEventArgs e) => ChangeStartup(true);
 
     private void RemoveStartup_Click(object sender, RoutedEventArgs e) => ChangeStartup(false);
 
@@ -338,14 +397,12 @@ public partial class MainWindow : Window
     private void UpdateAutostartButton()
     {
         var state = AutostartService.GetState(_service.DatabasePath);
-        AutostartMenuItem.Header = Get(state switch
-        {
-            StartupState.Enabled => "Disable start at login",
-            StartupState.NeedsRepair => "Repair login command",
-            StartupState.Unavailable => "Login registration unavailable",
-            _ => "Start with Windows"
-        });
-        AutostartMenuItem.IsEnabled = state != StartupState.Unavailable;
+        var normal = state is StartupState.Enabled or StartupState.Disabled;
+        LoginSwitch.Visibility = normal ? Visibility.Visible : Visibility.Collapsed;
+        LoginSwitch.IsChecked = state == StartupState.Enabled;
+        AutostartButton.Visibility = normal ? Visibility.Collapsed : Visibility.Visible;
+        AutostartButton.Content = Get(state == StartupState.NeedsRepair ? "Repair login command" : "Login registration unavailable");
+        AutostartButton.IsEnabled = state != StartupState.Unavailable;
         RemoveStartup.Visibility = state == StartupState.NeedsRepair ? Visibility.Visible : Visibility.Collapsed;
     }
 
