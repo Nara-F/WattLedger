@@ -26,6 +26,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Test Windows solution
+        run: dotnet test WattLedger.slnx -c Release
+
       - name: Pin the validated release version
         if: github.event_name == 'push'
         run: Add-Content $env:GITHUB_ENV "EXTRA_VERSION_ARGS=-p:Version=$($env:GITHUB_REF_NAME.Substring(1))"
@@ -108,6 +111,9 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+
+      - name: Test Linux solution
+        run: dotnet test WattLedger.Linux.slnx -c Release
 
       - name: Pin the validated release version
         if: github.event_name == 'push'
