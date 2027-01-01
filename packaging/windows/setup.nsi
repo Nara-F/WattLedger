@@ -3,6 +3,7 @@ Target amd64-unicode
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
 
 !define APPDIR "$LOCALAPPDATA\Programs\WattLedger"
 !define ARP "Software\Microsoft\Windows\CurrentVersion\Uninstall\WattLedger"
@@ -51,6 +52,22 @@ LangString Busy ${LANG_SIMPCHINESE} "请从系统托盘退出 WattLedger，然�
 LangString Failed ${LANG_ENGLISH} "Setup could not finish. Check free disk space and write access to $INSTDIR, then try again."
 LangString Failed ${LANG_SIMPCHINESE} "安装未完成。请检查磁盘空间以及 $INSTDIR 的写入权限，然后重试。"
 
+LangString AnotherSetup ${LANG_ENGLISH} "Another WattLedger installer is running. Wait for it to finish."
+LangString AnotherSetup ${LANG_SIMPCHINESE} "已有 WattLedger 安装程序正在运行，请等待其完成。"
+LangString NewerInstalled ${LANG_ENGLISH} "A newer version of WattLedger is already installed."
+LangString NewerInstalled ${LANG_SIMPCHINESE} "已安装更新版本的 WattLedger，本次安装已取消。"
+
+!macro LockSetup
+  ; Keep the handle alive until the installer process exits, including during /UPDATE.
+  System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\WattLedger.Setup") p.r0 ?e'
+  Pop $1
+  ${If} $0 == 0
+  ${OrIf} $1 == 183
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(AnotherSetup)" /SD IDOK
+    Abort
+  ${EndIf}
+!macroend
+
 !macro CheckClosed
   check:
     System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\WattLedger.SingleInstance") p.r0'
@@ -81,6 +98,7 @@ Function UpdateInPlace
 FunctionEnd
 
 Function .onInit
+  !insertmacro LockSetup
   ; Use the same per-user path as Install.cmd, even with a /D override.
   StrCpy $INSTDIR "${APPDIR}"
 FunctionEnd
@@ -89,6 +107,18 @@ Section "WattLedger"
   SetShellVarContext current
   SetRegView 64
   !insertmacro CheckClosed
+  ; Also covers legacy Install.cmd installations without an uninstall registry key.
+  ${If} ${FileExists} "${EXE}"
+    ${GetFileVersion} "${EXE}" $0
+    ${IfNot} ${Errors}
+      ${VersionCompare} "$0" "${VERSION}.0" $1
+      ${If} $1 == 1
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(NewerInstalled)" /SD IDOK
+        Abort
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  ClearErrors
   SetOutPath "$INSTDIR"
   ; Finish extraction before replacing the user's working copy.
   File /oname=WattLedger.exe.new "${PAYLOAD}\WattLedger.exe"
@@ -129,6 +159,7 @@ Section "WattLedger"
 SectionEnd
 
 Section "Uninstall"
+  !insertmacro LockSetup
   SetShellVarContext current
   SetRegView 64
   ${If} $INSTDIR != "${APPDIR}"

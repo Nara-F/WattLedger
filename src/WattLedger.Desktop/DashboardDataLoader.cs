@@ -6,12 +6,24 @@ using WattLedger.Core.Time;
 
 namespace WattLedger.Desktop;
 
-internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPoint> Samples, IReadOnlyList<AppResourceRow> Apps, IReadOnlyList<AppResourceRow> Categories, HistoryReport History)
+internal sealed record DashboardSnapshot(DayReport Report, IReadOnlyList<PowerPoint> Samples, IReadOnlyList<AppResourceRow> Apps, IReadOnlyList<AppUsageTotal> Usage, HistoryReport History)
 {
     public StandbyAssessment? Assessment { get; init; }
     public string? WakeHint { get; init; }
     public double? FullChargeWh { get; init; }
     public bool UsesBatteryAllocation { get; init; }
+
+    public IReadOnlyList<AppResourceRow> Categories => CategoryRows(null);
+
+    public IReadOnlyList<AppResourceRow> CategoryRows(AppTags? tags)
+    {
+        var total = Usage.Sum(app => app.CpuSeconds);
+        return AppCategories.Summarize(Usage, tags is null ? null : tags.Category)
+            .Select(group => new AppResourceRow(group.Name, ReportBuilder.FormatDuration(group.CpuSeconds),
+                group.EstimatedWh, group.Sources, group.Partial, group.Apps,
+                total > 0 ? Math.Clamp(group.CpuSeconds / total, 0, 1) : null, group.EstimatedWh / FullChargeWh))
+            .ToArray();
+    }
 
     public string EnergyNote => Apps.Count == 0 ? "" :
         !Apps.Any(row => row.Wh > 0) ? AppText.Get("No energy estimates yet. A readable energy counter or recorded discharge is needed.") :
@@ -34,13 +46,13 @@ internal sealed record AppResourceRow(string Name, string Cpu, double? Wh, strin
         fraction is > 0 and < .0001 ? $"{fraction:0.00##%}" : $"{fraction:0.00%}";
     public static string FormatWh(double wh) => wh is > 0 and < .001 ? "<0.001 Wh" :
         wh is > 0 and < .01 ? $"{wh:0.000} Wh" : $"{wh:0.00} Wh";
-    public string EnergyLabel => Wh is { } wh ? FormatWh(wh) + (Partial ? AppText.Get(" · partial") : "") : "—";
+    public string EnergyLabel => Wh is { } wh ? FormatWh(wh) : "—";
     public string Energy => Wh is { } value
         ? $"{FormatWh(value)} · {AppText.Get(Sources)}" + (Partial ? AppText.Get(" · partial") : "")
         : "";
 
     public string Label => Members is null ? Name :
-        AppText.Format("{0} ({1})", AppText.Get(Name == "System" ? "System services" : Name), Members.Count);
+        AppText.Format("{0} ({1})", AppTags.Label(Name), Members.Count);
     public string Details => Members is null ? Name : string.Join(", ", Members);
 }
 
@@ -120,11 +132,8 @@ internal sealed class DashboardDataLoader(WattLedgerService service)
         var apps = usage.Select(app => new AppResourceRow(app.Name,
             ReportBuilder.FormatDuration(app.CpuSeconds), app.EstimatedWh, app.Sources, app.Partial,
             CpuShare: Share(app.CpuSeconds), BatteryFraction: app.EstimatedWh / capacity)).ToArray();
-        var categories = AppCategories.Summarize(usage).Select(group => new AppResourceRow(group.Name,
-            ReportBuilder.FormatDuration(group.CpuSeconds), group.EstimatedWh, group.Sources, group.Partial,
-            group.Apps, Share(group.CpuSeconds), group.EstimatedWh / capacity)).ToArray();
         var history = service.GetHistory(now, StandbyAnalyzer.HistoryDays);
-        return new DashboardSnapshot(report, points, apps, categories, history)
+        return new DashboardSnapshot(report, points, apps, usage, history)
         {
             FullChargeWh = capacity,
             UsesBatteryAllocation = allocate && energy.Count > 0,

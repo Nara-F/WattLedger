@@ -63,10 +63,12 @@ public partial class MainWindow : Window
         var recording = _recordingPreference.Load();
         RecordAppUsage.IsChecked = recording;
         StandbyAlerts.IsChecked = _recordingPreference.LoadStandbyAlerts();
+        CheckOnStartup.IsChecked = _recordingPreference.LoadUpdateChecks();
         TrayHoverPreview.IsChecked = _recordingPreference.LoadTrayPreview();
         _service.SetAppRecording(recording);
         _viewModel = new MainViewModel(service);
         DataContext = _viewModel;
+        _viewModel.AppsChanged += UpdateChecks;
         _viewModel.EnergySlices.CollectionChanged += (_, _) =>
         {
             if (_viewModel.EnergySlices.Count == 0) HighlightSlice(null);
@@ -104,6 +106,7 @@ public partial class MainWindow : Window
         UpdatePreferenceSelectors();
         SetChartMode(Chart.InteractionMode);
         _updates.Changed += RefreshUpdates;
+        _ = _updates.CheckOnStartupAsync(CheckOnStartup.IsChecked == true);
         _updates.ExitRequested += () => ((App)Application.Current).ExitApplication();
         RefreshUpdates();
         AppText.LanguageChanged += OnLanguageChanged;
@@ -134,7 +137,11 @@ public partial class MainWindow : Window
             Chart.Samples = _viewModel.ChartSamples;
             UpdateChartRange();
         };
-        Chart.SelectionChanged += (_, _) => { _selectionError = null; UpdateSelectionSummary(); };
+        Chart.SelectionChanged += (_, _) =>
+        {
+            if (RangeEditor.IsVisible && (Chart.IsKeyboardFocused || Chart.Selection is null)) CloseRangeEditor();
+            UpdateSelectionSummary();
+        };
         Chart.ViewChanged += (_, _) => UpdateChartRange();
         UpdateChartRange();
         UpdateSelectionSummary();
@@ -349,6 +356,12 @@ public partial class MainWindow : Window
             CalculateSelection_Click(this, e);
             e.Handled = true;
         }
+        else if (e.Key == Key.Escape && RangeEditor.IsVisible)
+        {
+            CloseRangeEditor();
+            Chart.Focus();
+            e.Handled = true;
+        }
         else if (e.Key == Key.Escape && SettingsPage.IsVisible)
         {
             ShowSettings(false);
@@ -449,7 +462,7 @@ public partial class MainWindow : Window
     }
 
     private void AppLayoutChanged(object sender, SizeChangedEventArgs e) =>
-        EnergyChart.Width = AppEnergyChart.Diameter(e.NewSize.Width, 378);
+        EnergyChart.Width = AppEnergyChart.Diameter(e.NewSize.Width, 422);
 
     private AppEnergySlice? _highlight;
     private void PieMoved(object sender, MouseEventArgs e) => HighlightSlice(e.GetPosition(PieSectors));
@@ -476,6 +489,110 @@ public partial class MainWindow : Window
             sector.Opacity = opacity;
             sector.BeginAnimation(OpacityProperty, MotionEnabled ? Transition(from, opacity, 120) : null);
         }
+    }
+
+    private string[]? _batchNames;
+
+    private void SearchApps(object sender, TextChangedEventArgs e)
+    {
+        if (_viewModel is null) return;
+        _viewModel.Browser.Query = AppSearch.Text;
+        _viewModel.RefreshApps();
+    }
+
+    private void ExpandApps(object sender, RoutedEventArgs e)
+    {
+        _viewModel.Browser.Toggle(((AppRow)((Button)sender).DataContext).Category!);
+        _viewModel.RefreshApps();
+    }
+
+    private void CheckApp(object sender, RoutedEventArgs e)
+    {
+        var box = (CheckBox)sender;
+        var name = ((AppRow)box.DataContext).Name;
+        if (box.IsChecked == true) _viewModel.Browser.Selected.Add(name);
+        else _viewModel.Browser.Selected.Remove(name);
+        _viewModel.RefreshApps();
+    }
+
+    private void Checks_Click(object sender, RoutedEventArgs e)
+    {
+        var browser = _viewModel.Browser;
+        if (sender == SelectVisible) browser.Selected.UnionWith(browser.Visible);
+        else browser.Selected.Clear();
+        _viewModel.RefreshApps();
+    }
+
+    private void UpdateChecks()
+    {
+        var browser = _viewModel.Browser;
+        ClearChecks.Visibility = BatchTags.Visibility = browser.Selected.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BatchTags.Content = Format("Edit {0} tags", browser.Selected.Count);
+        SelectVisible.IsEnabled = browser.Visible.Length > 0;
+        NoMatches.Visibility = _viewModel.HasApps && _viewModel.Apps.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_batchNames is not null && !browser.Selected.SetEquals(_batchNames)) TagEditor.Visibility = Visibility.Collapsed;
+    }
+
+    private void EditTags_Click(object sender, RoutedEventArgs e)
+    {
+        var names = _viewModel.TagApplications;
+        if (names.Length == 0) return;
+        var row = ((Button)sender).DataContext as AppRow;
+        _batchNames = sender == BatchTags ? _viewModel.Browser.Selected.ToArray() : null;
+        TagApp.Visibility = _batchNames is null ? Visibility.Visible : Visibility.Collapsed;
+        BatchSummary.Visibility = _batchNames is null ? Visibility.Collapsed : Visibility.Visible;
+        BatchSummary.Text = _batchNames is null ? "" : Format("Selected apps: {0}", _batchNames.Length);
+        TagApp.ItemsSource = names;
+        var selected = row?.Name ?? names[0];
+        TagApp.SelectedItem = selected;
+        TagName.Text = _batchNames is null ? _viewModel.Tags.Tag(selected) : "";
+        TagError.Visibility = Visibility.Collapsed;
+        TagEditor.Visibility = Visibility.Visible;
+        if (row is null && _batchNames is null) TagApp.Focus();
+        else { TagName.Focus(); TagName.SelectAll(); }
+    }
+
+    private void TagApp_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (TagApp.SelectedItem is not string name) return;
+        TagName.Text = _viewModel.Tags.Tag(name);
+        TagError.Visibility = Visibility.Collapsed;
+    }
+
+    private void ChooseTag_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = (Button)sender, Placement = PlacementMode.Bottom };
+        foreach (var label in _viewModel.Tags.Choices)
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => TagName.Text = label;
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    private void SaveTag_Click(object sender, RoutedEventArgs e) => SaveTag(TagName.Text);
+    private void ResetTag_Click(object sender, RoutedEventArgs e) => SaveTag(null);
+    private void CancelTag_Click(object sender, RoutedEventArgs e) => TagEditor.Visibility = Visibility.Collapsed;
+
+    private void SaveTag(string? value)
+    {
+        if (TagApp.SelectedItem is not string name) return;
+        if (_viewModel.SaveTag(_batchNames ?? [name], value) is { } error)
+        {
+            TagError.Text = error;
+            TagError.Visibility = Visibility.Visible;
+            return;
+        }
+        TagEditor.Visibility = Visibility.Collapsed;
+    }
+
+    private void TagEditor_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) TagEditor.Visibility = Visibility.Collapsed;
+        else if (e.Key == Key.Enter && TagName.IsKeyboardFocused) SaveTag(TagName.Text);
+        else return;
+        e.Handled = true;
     }
 
     private void GroupApps_Click(object sender, RoutedEventArgs e)
@@ -537,6 +654,19 @@ public partial class MainWindow : Window
         SlideSwitch(TrayHoverPreview);
     }
 
+    private void CheckOnStartup_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = CheckOnStartup.IsChecked == true;
+        try { _recordingPreference.SaveUpdateChecks(enabled); }
+        catch (Exception ex)
+        {
+            CheckOnStartup.IsChecked = !enabled;
+            MessageBox.Show(this, ex.Message, Get("Could not save update preference"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        SlideSwitch(CheckOnStartup);
+    }
+
     private void StandbyAlerts_Click(object sender, RoutedEventArgs e)
     {
         var enabled = StandbyAlertsEnabled;
@@ -579,7 +709,9 @@ public partial class MainWindow : Window
     {
         if (sender is not Button { ContextMenu: { } menu } button) return;
         menu.PlacementTarget = button;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.Placement = button == ActionsButton ? PlacementMode.Right : PlacementMode.Bottom;
+        menu.HorizontalOffset = button == ActionsButton ? 8 : 0;
+        menu.VerticalOffset = button == ActionsButton ? 0 : 4;
         menu.IsOpen = true;
     }
 
@@ -736,43 +868,55 @@ public partial class MainWindow : Window
         FollowButton.ToolTip = hasSamples ? Format("{0:N0} samples", Chart.Samples.Count) + " · " + boundary : null;
         EarlierMenuItem.IsEnabled = hasSamples && Chart.CanPanEarlier;
         LaterMenuItem.IsEnabled = hasSamples && Chart.CanPanLater;
-        ChartRange.Visibility = FollowButton.Visibility = hasSamples ? Visibility.Visible : Visibility.Collapsed;
+        ChartFooter.Visibility = FollowButton.Visibility = hasSamples ? Visibility.Visible : Visibility.Collapsed;
         var live = Chart.IsFollowingLive && hasSamples;
         FollowButton.Content = Get(live ? "Live ✓" : "Resume live");
         FollowButton.SetResourceReference(BackgroundProperty, live ? "SelectionBrush" : "CardBrush");
     }
+    private void ToggleRangeEditor_Click(object sender, RoutedEventArgs e)
+    {
+        if (RangeEditor.IsVisible) { CloseRangeEditor(); Chart.Focus(); return; }
+        var range = Chart.VisibleRange;
+        SelectionStart.Text = (Chart.Selection?.Start ?? range.Start).ToLocalTime().ToString("HH:mm:ss");
+        SelectionEnd.Text = (Chart.Selection?.End ?? range.End).ToLocalTime().ToString("HH:mm:ss");
+        RangeEditor.Visibility = Visibility.Visible;
+        SelectionStart.Focus();
+        SelectionStart.SelectAll();
+    }
+    private void CloseRangeEditor()
+    {
+        RangeEditor.Visibility = SelectionValidation.Visibility = Visibility.Collapsed;
+        _selectionError = null;
+    }
     private void UpdateSelectionSummary()
     {
-        ChartRange.Text = OverviewReadings.Range(Chart.VisibleRange, Chart.Samples.Count, Chart.Selection);
-        var show = _selectionError is null && Chart.Selection is not null;
+        var stats = Chart.Selection;
+        ChartRange.Text = OverviewReadings.Range(Chart.VisibleRange, Chart.Samples.Count, stats);
+        var show = stats is { DurationSeconds: > 0 };
         if (show != (SelectionResults.Visibility == Visibility.Visible))
             Reveal(SelectionResults, show);
-        SelectionResults.Visibility = SelectionSummary.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-        SelectionValidation.Visibility = _selectionError is null ? Visibility.Collapsed : Visibility.Visible;
+        FitRange.Visibility = SelectionResults.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ClearRange.Visibility = stats is null ? Visibility.Collapsed : Visibility.Visible;
         if (_selectionError is not null)
         {
+            SelectionValidation.Visibility = Visibility.Visible;
             SelectionValidation.Text = Get(_selectionError);
             SelectionValidation.BringIntoView();
-            return;
         }
-        if (Chart.Selection is not { } stats)
+        if (stats is null)
         {
-            SelectionStart.Text = SelectionEnd.Text = "";
-            SelectionSummary.Text = Get("No selection");
+            SelectionContext.Text = "";
             return;
-        }
-        if (!SelectionStart.IsKeyboardFocused && !SelectionEnd.IsKeyboardFocused)
-        {
-            SelectionStart.Text = stats.Start.ToLocalTime().ToString("HH:mm:ss");
-            SelectionEnd.Text = stats.End.ToLocalTime().ToString("HH:mm:ss");
         }
         var readings = SelectionReadings.From(stats);
+        SelectionContext.Text = readings.Context;
+        if (!show) return;
         SelectionDuration.Text = readings.Duration;
         SelectionNet.Text = readings.Net;
         SelectionAverage.Text = readings.Average;
         SelectionCoverage.Text = readings.Coverage;
         SelectionCoverage.SetResourceReference(TextBlock.ForegroundProperty, stats.Coverage < 1 ? "OrangeBrush" : "TextBrush");
-        SelectionResults.ToolTip = SelectionSummary.Text = readings.Details;
+        SelectionSummary.Text = readings.Details;
     }
 
     private void CalculateSelection_Click(object sender, RoutedEventArgs e)
@@ -794,7 +938,9 @@ public partial class MainWindow : Window
             UpdateSelectionSummary();
             return;
         }
+        CloseRangeEditor();
         Chart.SelectRange(from, to);
+        Chart.Focus();
     }
 
     [DllImport("dwmapi.dll")]

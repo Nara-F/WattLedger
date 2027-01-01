@@ -10,6 +10,8 @@ public sealed class RecordingPreference(string? path = null)
     public string FilePath { get; } = path ?? ThemePreference.DefaultPath;
 
     public bool Load() => Read("recordAppUsage");
+    public bool LoadUpdateChecks() => Read("checkUpdatesOnStartup");
+    public void SaveUpdateChecks(bool enabled) => PreferenceFile.Update(FilePath, "checkUpdatesOnStartup", enabled);
     public bool LoadTrayPreview() => Read("trayHoverPreview");
     public void SaveTrayPreview(bool enabled) => PreferenceFile.Update(FilePath, "trayHoverPreview", enabled);
     public bool LoadStandbyAlerts() => Read("standbyAlerts");

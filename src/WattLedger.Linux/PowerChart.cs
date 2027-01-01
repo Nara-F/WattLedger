@@ -18,8 +18,10 @@ internal sealed class PowerChart : Control
     private static readonly IPen ZeroPen = new Pen(Brush("ChartZeroBrush"), 1.2);
     private static readonly IPen PowerPen = new Pen(PowerBrush, 2.2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round);
     private static readonly IPen BatteryPen = new Pen(BatteryBrush, 1.6, dashStyle: DashStyle.Dash);
+    private static readonly IPen ExtremaPen = new Pen(Brush("ChartExtremaBrush"), 1);
+    private static readonly IPen EdgePen = new Pen(BatteryBrush, 1.6);
+    private static readonly IPen HaloPen = new Pen(Brush("CardBrush"), 3.6);
     private static readonly IPen CursorPen = new Pen(LabelBrush, 1, dashStyle: DashStyle.Dot);
-    private static readonly IBrush AreaBrush = ThemeResources.ChartAreaBrush;
     private readonly ChartInteractionState _state = new();
     private PowerPoint[] _samples = [];
     private PowerChartLayout? _layout;
@@ -28,7 +30,9 @@ internal sealed class PowerChart : Control
     private readonly List<(IBrush Brush, Point Position, double Radius)> _dots = [];
     private readonly List<(FormattedText Text, Point Position)> _labels = [];
     private PowerPoint? _hover;
+    private ChartGap? _hoverGap;
     private FormattedText? _hoverText;
+    private readonly List<(FormattedText Duration, double X)> _gapLabels = [];
     private Point? _dragStart;
     private ChartTimeRange _dragRange;
     private bool _panning;
@@ -97,6 +101,7 @@ internal sealed class PowerChart : Control
             }
 
             _hover = null;
+            _hoverGap = null;
             _hoverText = null;
             ChangedView();
         }
@@ -156,6 +161,7 @@ internal sealed class PowerChart : Control
     {
         _layout = null;
         _hover = null;
+        _hoverGap = null;
         _hoverText = null;
         ViewChanged?.Invoke(this, EventArgs.Empty);
         InvalidateVisual();
@@ -290,7 +296,10 @@ internal sealed class PowerChart : Control
         // Follow-live pauses on the first drag movement below, so a plain click never pauses it.
         if (!_panning)
         {
-            _state.BeginSelection(_samples, ChartSeries.Nearest(_samples, TimeAt(point.X, layout), VisibleRange)?.Timestamp);
+            _hover = null;
+            _hoverGap = null;
+            _hoverText = null;
+            _state.BeginSelection(_samples, layout.Inspect(_samples, point.X)?.Timestamp);
             SelectionChanged?.Invoke(this, EventArgs.Empty);
             InvalidateVisual();
         }
@@ -313,21 +322,23 @@ internal sealed class PowerChart : Control
             if (_panning)
             {
                 _state.PanFrom(_samples, _dragRange,
-                    -(point.X - drag.X) / (layout.PlotRight - layout.PlotLeft) * _dragRange.Seconds);
+                    -(point.X - drag.X) / (layout.PlotRight - layout.PlotLeft) * _state.Timeline.Project(_dragRange).Seconds);
                 ChangedView();
             }
-            else if (ChartSeries.Nearest(_samples, TimeAt(point.X, layout), VisibleRange) is { } sample &&
+            else if (layout.Inspect(_samples, point.X, dragging: true) is { } sample &&
                      _state.ExtendSelection(_samples, sample.Timestamp))
             {
                 SelectionChanged?.Invoke(this, EventArgs.Empty);
                 InvalidateVisual();
             }
         }
-        var hover = !_pinching && !(_dragStart is not null && _panning) && InPlot(point, layout)
-            ? ChartSeries.Nearest(_samples, TimeAt(point.X, layout), VisibleRange) : null;
-        if (_hover != hover)
+        var inspecting = !_pinching && _dragStart is null && InPlot(point, layout);
+        var hover = inspecting ? layout.Inspect(_samples, point.X) : null;
+        var gap = inspecting && hover is null ? layout.GapAt(point.X) : null;
+        if (_hover != hover || _hoverGap != gap)
         {
             _hover = hover;
+            _hoverGap = gap;
             _hoverText = null;
             InvalidateVisual();
         }
@@ -356,6 +367,7 @@ internal sealed class PowerChart : Control
     {
         base.OnPointerExited(e);
         _hover = null;
+        _hoverGap = null;
         _hoverText = null;
         InvalidateVisual();
     }
@@ -389,37 +401,49 @@ internal sealed class PowerChart : Control
             context.DrawText(empty, new Point((Bounds.Width - empty.Width) / 2, (Bounds.Height - empty.Height) / 2));
             return;
         }
-        for (var i = 0; i <= 5; i++)
+        for (var i = 0; i <= layout.Divisions; i++)
         {
-            var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / 5;
+            var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / layout.Divisions;
             context.DrawLine(GridPen, new Point(layout.PlotLeft, y), new Point(layout.PlotRight, y));
         }
         context.DrawLine(ZeroPen, new Point(layout.PlotLeft, layout.ZeroY), new Point(layout.PlotRight, layout.ZeroY));
         foreach (var item in _labels) context.DrawText(item.Text, item.Position);
+        var band = layout.SelectionBand(Selection);
         using (context.PushClip(new Rect(layout.PlotLeft, layout.PlotTop, layout.PlotRight - layout.PlotLeft, layout.PlotBottom - layout.PlotTop)))
         {
+            if (band is { } area)
+                context.DrawRectangle(SelectionBrush, null, new Rect(area.Left, layout.PlotTop, area.Right - area.Left, layout.PlotBottom - layout.PlotTop));
             foreach (var item in _geometry) context.DrawGeometry(item.Fill, item.Pen, item.Geometry);
             foreach (var item in _dots) context.DrawEllipse(item.Brush, null, item.Position, item.Radius, item.Radius);
-            if (Selection is { } selection)
-            {
-                var left = XAt(selection.Start, layout);
-                var right = XAt(selection.End, layout);
-                context.DrawRectangle(SelectionBrush, null, new Rect(left, layout.PlotTop, Math.Max(0, right - left), layout.PlotBottom - layout.PlotTop));
-                context.DrawLine(BatteryPen, new Point(left, layout.PlotTop), new Point(left, layout.PlotBottom));
-                context.DrawLine(BatteryPen, new Point(right, layout.PlotTop), new Point(right, layout.PlotBottom));
-            }
             if (_hover is { } hover && hover.Timestamp >= layout.TimeStart && hover.Timestamp <= layout.TimeEnd)
             {
-                var x = XAt(hover.Timestamp, layout);
+                var x = layout.XAt(hover.Timestamp);
                 context.DrawLine(CursorPen, new Point(x, layout.PlotTop), new Point(x, layout.PlotBottom));
             }
         }
-        if (_hover is { } hovered && hovered.Timestamp >= layout.TimeStart && hovered.Timestamp <= layout.TimeEnd)
+        foreach (var (duration, x) in _gapLabels)
         {
-            var power = hovered.Watts is { } watts ? $"{watts:+0.00;-0.00;0.00} W" : AppText.Get("power unavailable");
-            var percent = hovered.BatteryPercent is { } battery ? $"{battery}%" : AppText.Get("battery unavailable");
-            var text = _hoverText ??= Text($"{hovered.Timestamp.ToLocalTime():MM-dd HH:mm:ss}  ·  {power}  ·  {percent}", 13);
-            var x = Math.Max(layout.PlotLeft, Math.Min(XAt(hovered.Timestamp, layout) + 10, Bounds.Width - text.Width - 12));
+            var y = layout.PlotBottom;
+            foreach (var offset in new[] { -2, 2 })
+                context.DrawLine(ZeroPen, new Point(x + offset - 2, y + 4), new Point(x + offset + 2, y - 4));
+            context.DrawText(duration, new Point(x - duration.Width / 2, y - 22));
+        }
+        void DrawEdge(double x)
+        {
+            var top = new Point(x, layout.PlotTop);
+            var bottom = new Point(x, layout.PlotBottom);
+            context.DrawLine(HaloPen, top, bottom);
+            context.DrawLine(EdgePen, top, bottom);
+            context.DrawEllipse(EdgePen.Brush, HaloPen, top, 4, 4);
+        }
+        if (band?.StartEdge is { } left) DrawEdge(left);
+        if (band?.EndEdge is { } right) DrawEdge(right);
+        if (_hover is not null || _hoverGap is not null)
+        {
+            var text = _hoverText ??= Text(_hover is { } hovered
+                ? $"{hovered.Timestamp.ToLocalTime():HH:mm:ss}  ·  {SelectionReadings.PointValues(hovered)}"
+                : _hoverGap!.Description, 13);
+            var x = layout.HoverTextX(_hover?.Timestamp ?? _hoverGap!.Range.Start, text.Width);
             context.DrawRectangle(HoverBrush, null, new Rect(x - 5, layout.PlotTop + 4, text.Width + 10, text.Height + 8), 4, 4);
             context.DrawText(text, new Point(x, layout.PlotTop + 8));
         }
@@ -430,19 +454,22 @@ internal sealed class PowerChart : Control
     {
         if (_layout is not null && _layoutSize == Bounds.Size) return _layout;
         _layoutSize = Bounds.Size;
-        var layout = PowerChartLayout.CalculatePrepared(_samples, Bounds.Width, Bounds.Height, viewport: _state.Viewport);
+        var layout = PowerChartLayout.CalculatePrepared(_samples, Bounds.Width, Bounds.Height, viewport: _state.Viewport, timeline: _state.Timeline);
         _layout = layout;
         _geometry.Clear();
         _dots.Clear();
         _labels.Clear();
-        for (var i = 0; i <= 5; i++)
+        for (var i = 0; i <= layout.Divisions; i++)
         {
-            var value = layout.PowerMaximum - (layout.PowerMaximum - layout.PowerMinimum) * i / 5;
-            var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / 5;
-            var watts = Text($"{value:0} W");
+            var value = layout.PowerMaximum - (layout.PowerMaximum - layout.PowerMinimum) * i / layout.Divisions;
+            var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / layout.Divisions;
+            var watts = Text($"{value:0.#} W");
             _labels.Add((watts, new Point(Math.Max(0, layout.PlotLeft - 6 - watts.Width), y - watts.Height / 2)));
-            _labels.Add((Text($"{100 - i * 20}%"), new Point(layout.PlotRight + 6, y - 7)));
+            _labels.Add((Text($"{100 - i * 100 / layout.Divisions}%"), new Point(layout.PlotRight + 6, y - 7)));
         }
+        _gapLabels.Clear();
+        foreach (var (gap, x) in layout.GapLabels())
+            _gapLabels.Add((Text(gap.Duration, 11), x));
         foreach (var tick in layout.TimeTicks)
         {
             var text = Text(tick.Label);
@@ -457,8 +484,11 @@ internal sealed class PowerChart : Control
                 _dots.Add((PowerBrush, new Point(point.X, point.Y), 3.5));
                 continue;
             }
-            _geometry.Add((AreaBrush, null, Geometry(run.Points, layout.ZeroY)));
-            _geometry.Add((null, PowerPen, Geometry(run.Points)));
+            var line = run.Trend ?? run.Points;
+            var area = run.IsCharging ? ThemeResources.ChargingAreaBrush : ThemeResources.ChartAreaBrush;
+            _geometry.Add((area, null, Geometry(line, layout.ZeroY)));
+            if (run.Trend is not null) _geometry.Add((null, ExtremaPen, Geometry(run.Points)));
+            _geometry.Add((null, PowerPen, Geometry(line)));
         }
         foreach (var run in layout.BatteryRuns)
         {
@@ -483,10 +513,6 @@ internal sealed class PowerChart : Control
         context.EndFigure(baseline.HasValue);
         return geometry;
     }
-    private static DateTimeOffset TimeAt(double x, PowerChartLayout layout) => layout.TimeStart.AddSeconds(
-        Math.Clamp((x - layout.PlotLeft) / (layout.PlotRight - layout.PlotLeft), 0, 1) * (layout.TimeEnd - layout.TimeStart).TotalSeconds);
-    private static double XAt(DateTimeOffset time, PowerChartLayout layout) => layout.PlotLeft +
-        (time - layout.TimeStart).TotalSeconds / (layout.TimeEnd - layout.TimeStart).TotalSeconds * (layout.PlotRight - layout.PlotLeft);
     private static bool InPlot(Point point, PowerChartLayout layout) => point.X >= layout.PlotLeft && point.X <= layout.PlotRight && point.Y >= layout.PlotTop && point.Y <= layout.PlotBottom;
     private static IBrush Brush(string key) => ThemeResources.Brush(key);
     private static FormattedText Text(string text, double size = 12) => new(text, System.Globalization.CultureInfo.CurrentCulture,

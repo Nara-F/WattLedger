@@ -74,8 +74,9 @@ public static class AppCategories
 
     /// <summary>Group the full set of applications before applying any display limit.
     /// Without a readable energy source the ranking falls back to CPU seconds.</summary>
-    public static IReadOnlyList<AppCategoryTotal> Summarize(IReadOnlyList<AppUsageTotal> apps) =>
-        apps.GroupBy(app => Classify(app.Name))
+    public static IReadOnlyList<AppCategoryTotal> Summarize(IReadOnlyList<AppUsageTotal> apps,
+        Func<string, string>? classify = null) =>
+        apps.GroupBy(app => (classify ?? Classify)(app.Name), StringComparer.OrdinalIgnoreCase)
             .Select(group =>
             {
                 var hasEstimate = group.Any(app => app.EstimatedWh.HasValue);

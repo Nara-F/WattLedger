@@ -52,23 +52,42 @@ internal sealed record OverviewReadings(string State, string StateDetail, string
     public static string Range(ChartTimeRange range, int count, ChartSelectionStatistics? selection) => count == 0
         ? Get("No recorded samples today")
         : selection is null ? Format("Today  {0:HH:mm:ss} – {1:HH:mm:ss}", range.Start.ToLocalTime(), range.End.ToLocalTime())
+        : selection.DurationSeconds == 0 ? $"{selection.Start.ToLocalTime():HH:mm:ss}"
         : $"{selection.Start.ToLocalTime():HH:mm:ss} – {selection.End.ToLocalTime():HH:mm:ss}";
 }
 
-internal sealed record SelectionReadings(string Duration, string Net, string Average, string Coverage, string Details)
+internal sealed record SelectionReadings(string Context, string Duration, string Net, string Average, string Coverage, string Details)
 {
     public static SelectionReadings From(ChartSelectionStatistics stats)
     {
+        if (stats.Point is { } point)
+            return new(PointValues(point), "", "", "", "", "");
+
+        var context = Format("{0:N0} samples", stats.SampleCount);
+        if (stats.StartSample?.BatteryPercent is { } from && stats.EndSample?.BatteryPercent is { } to)
+            context += $"  ·  {from}% → {to}%";
+        if (stats.Coverage < 1)
+            context += "  ·  " + Format("Coverage {0}", AppText.Duration(stats.CoveredSeconds));
         var details = stats.CoveredSeconds > 0
             ? Format("used {0:0.000} Wh · charged {1:0.000} Wh", stats.DischargeEnergyWh, stats.ChargeEnergyWh)
             : Get("No continuous power readings in this range");
         if (stats.MinimumWatts is { } min && stats.MaximumWatts is { } max)
             details += Format(" · min {0:0.00} / max {1:0.00} W", min, max);
-        details += " · " + Format("{0:N0} samples", stats.SampleCount) +
-            " · " + Format("Coverage {0}", AppText.Duration(stats.CoveredSeconds));
-        return new(AppText.Duration(stats.DurationSeconds),
+        return new(context, AppText.Duration(stats.DurationSeconds),
             stats.CoveredSeconds > 0 ? $"{stats.NetEnergyWh:+0.000;−0.000;0.000} Wh" : "—",
             stats.AverageWatts is { } average ? $"{average:0.00} W" : "—",
-            stats.Coverage is > .999 and < 1 ? "<100%" : $"{stats.Coverage:0.#%}", details);
+            stats.Coverage switch
+            {
+                > 0 and < .001 => "<0.1%",
+                > .999 and < 1 => "<100%",
+                _ => $"{stats.Coverage:0.#%}"
+            }, details);
+    }
+
+    public static string PointValues(PowerPoint point)
+    {
+        var power = point.Watts is { } watts ? $"{watts:+0.00;−0.00;0.00} W" : Get("power unavailable");
+        var percent = point.BatteryPercent is { } battery ? $"{battery}%" : Get("battery unavailable");
+        return $"{power}  ·  {percent}";
     }
 }

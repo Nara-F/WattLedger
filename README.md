@@ -1,6 +1,6 @@
 # WattLedger
 
-**English** · [简体中文](README.zh-CN.md) · [What’s new in 0.5.0](CHANGELOG.md)
+**English** · [简体中文](README.zh-CN.md) · [What’s new in 0.6.0](CHANGELOG.md)
 
 **See where your laptop’s battery goes.** Measure a video call, compare apps, or find out how much charge you lost overnight. WattLedger starts recording when you open it. Your history stays on your computer. No account required.
 
@@ -18,15 +18,17 @@
 sudo apt install ./wattledger-linux-x64.deb
 ```
 
+**Upgrading from 0.5.0?** Quit the app from the tray and use the same installer or package type. Replace portable files in their existing folder. Keep the ledger and preferences in place. An installer does not remove separate portable copies.
+
 Unplug your laptop and use it for a few minutes. In **Overview**, watts (W) tell you how fast the battery is draining. Watt-hours (Wh) tell you how much energy you used. Half an hour at 10 W uses 5 Wh.
 
 ## How much battery did that call use?
 
-In **Overview**, choose **Select** and drag across the call on the chart. For precise times, expand **Selection analysis**, enter the start and end times, and press Enter. Choose **Resume live** to return to the latest readings. [See an example](docs/selection-analysis.png)
+In **Overview**, choose **Select** and drag across the call. Energy use updates below the chart as you drag. Click the time range to enter precise start and end times. Choose **Resume live** to return to the latest readings. [See an example](docs/selection-analysis.png)
 
 ## Which apps use the most energy?
 
-Turn on **Settings → Recording and alerts → Record app usage**. After about a minute, open **Applications** and hover over the ring to see each app’s energy and share. Select **Group by category** to compare all your browsers or development tools together.
+Turn on **Settings → Recording and alerts → Record app usage**. After about a minute, open **Applications** and hover over the ring to see each app’s energy and share. Click a tag under an app name or choose **Edit tags** to pick a category or type your own. Select **Group by category** to compare totals.
 
 Estimates can include time on AC power. **Battery equiv.** expresses that energy as a percentage of a full charge. App estimates never add to your ledger total. [See Applications](docs/app-usage.png) · [How estimates work](docs/METHODOLOGY.md#8-application-usage-estimates)
 
@@ -43,7 +45,7 @@ In **30 days**, select a day to see its details. Orange marks incomplete totals.
 - **Export or back up.** Export today’s data from **Actions**. For a full backup, open the data folder, quit all recorders, then copy the entire folder.
 - **Uninstall.** Use **Settings → Apps** on Windows or run `sudo apt remove wattledger` on Linux. Your history stays on the computer.
 
-Recording and reports work offline. Only manual update checks and downloads contact GitHub. Your ledger is never uploaded. App usage recording is off by default. Regular Windows samples can still include the foreground process name. Review exports before sharing. [Find or delete your data](docs/PRIVACY.md)
+Recording and reports work offline. Update checks and downloads contact GitHub. Startup checks are off by default and never start a download. Your ledger is never uploaded. App usage recording is off by default. Regular Windows samples can still include the foreground process name. Review exports before sharing. [Find or delete your data](docs/PRIVACY.md)
 
 [Report a problem](https://github.com/Nara-F/WattLedger/issues/new/choose) · [Chart controls](docs/chart-navigation.md) · [Linux display help](docs/linux-display-backends.md) · [Hardware support](docs/supported-hardware.md) · [CLI and source builds](docs/advanced.md)
 

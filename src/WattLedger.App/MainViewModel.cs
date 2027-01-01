@@ -51,6 +51,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string? _startupError;
     private DashboardSnapshot? _lastSnapshot;
     private bool _groupByCategory;
+    internal AppBrowser Browser { get; } = new();
+    private bool _hasApps;
+    public bool HasApps { get => _hasApps; private set => Set(ref _hasApps, value); }
+    internal AppTags Tags { get; } = new();
+    internal string[] TagApplications => _lastSnapshot?.Apps.Select(app => app.Name)
+        .Order(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+
+    internal string? SaveTag(IEnumerable<string> names, string? value)
+    {
+        var error = Tags.SaveMany(names, value);
+        if (error is null) Browser.Selected.Clear();
+        if (error is null) RefreshApps();
+        return error;
+    }
 
     public bool GroupByCategory
     {
@@ -269,11 +283,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RefreshApps();
     }
 
-    private void RefreshApps()
+    internal void RefreshApps()
     {
         if (_lastSnapshot is null) return;
-        var rows = GroupByCategory ? _lastSnapshot.Categories : _lastSnapshot.Apps;
-        var breakdown = AppEnergyChart.Build(rows);
+        var rows = GroupByCategory ? _lastSnapshot.CategoryRows(Tags) : _lastSnapshot.Apps;
+        var breakdown = AppEnergyChart.Build(rows, Tags);
         EnergyNote = _lastSnapshot.EnergyNote;
         EnergyTotal = breakdown.Total;
         AppsHeader = Get(GroupByCategory ? "Category" : "Application");
@@ -283,12 +297,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
             EnergySlices.Clear();
             foreach (var slice in breakdown.Slices) EnergySlices.Add(slice);
         }
-        if (!Apps.SequenceEqual(breakdown.Rows))
+        HasApps = rows.Count > 0;
+        var visible = Browser.Rows(_lastSnapshot, breakdown, Tags, GroupByCategory);
+        if (!Apps.SequenceEqual(visible))
         {
             Apps.Clear();
-            foreach (var app in breakdown.Rows) Apps.Add(app);
+            foreach (var app in visible) Apps.Add(app);
         }
+        AppsChanged?.Invoke();
     }
+
+    internal event Action? AppsChanged;
 
     public void RefreshLanguage()
     {

@@ -12,7 +12,7 @@
     <Setter Property="FontFamily" Value="{x:Static local:ThemeResources.InterfaceFont}" />
     <Setter Property="FontSize" Value="14" />
   </Style>
-  <Style Selector="Button.command, ComboBox, TextBox.time">
+  <Style Selector="Button.command, ComboBox, TextBox.time, TextBox.tag">
     <Setter Property="MinHeight" Value="32" />
     <Setter Property="CornerRadius" Value="7" />
     <Setter Property="FontSize" Value="14" />
@@ -96,6 +96,11 @@
     <Setter Property="Opacity" Value="0.58" />
   </Style>
 
+  <Style Selector="TextBox.tag">
+    <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
   <Style Selector="TextBox.time">
     <Setter Property="VerticalContentAlignment" Value="Center" />
     <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
@@ -113,7 +118,7 @@
     <Setter Property="Background" Value="{DynamicResource FieldHoverBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource FieldBorderBrush}" />
   </Style>
-  <Style Selector="TextBox.time:focus /template/ Border#PART_BorderElement">
+  <Style Selector="TextBox.tag:focus /template/ Border#PART_BorderElement, TextBox.time:focus /template/ Border#PART_BorderElement">
     <Setter Property="Background" Value="{DynamicResource FieldBrush}" />
     <Setter Property="BorderBrush" Value="{DynamicResource BlueBrush}" />
     <Setter Property="BorderThickness" Value="2" />
@@ -122,37 +127,220 @@
     <Setter Property="BorderBrush" Value="{DynamicResource RedBrush}" />
   </Style>
 
-  <!-- Disclosures sit directly on their parent surface. -->
-  <Style Selector="Expander">
-    <Setter Property="BorderBrush" Value="Transparent" />
-    <Setter Property="Background" Value="Transparent" />
+  <!-- Popup surfaces share the same inset, outline and item geometry. -->
+  <Style Selector="Border.menuSurface">
+    <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="6" />
+  </Style>
+  <Style Selector="ContextMenu">
+    <Setter Property="MinWidth" Value="172" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="menuSurface">
+          <ScrollViewer MaxHeight="420" HorizontalScrollBarVisibility="Disabled">
+            <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+          </ScrollViewer>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ContextMenu Separator">
+    <Setter Property="Background" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="Margin" Value="8,5" />
+    <Setter Property="Height" Value="1" />
+  </Style>
+  <Style Selector="MenuItem, ComboBoxItem">
+    <Setter Property="MinHeight" Value="36" />
     <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="Padding" Value="0,10,0,0" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="MinHeight" Value="34" />
-    <Setter Property="CornerRadius" Value="7" />
+    <Setter Property="Cursor" Value="Hand" />
   </Style>
-  <Style Selector="Expander /template/ Border#ExpanderContent">
-    <Setter Property="BorderThickness" Value="0" />
+  <Style Selector="MenuItem">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Item" CornerRadius="7" Padding="10,6" Background="Transparent">
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+            <ContentPresenter Content="{TemplateBinding Icon}" IsVisible="{Binding Icon, RelativeSource={RelativeSource TemplatedParent}, Converter={x:Static ObjectConverters.IsNotNull}}" VerticalAlignment="Center" />
+            <ContentPresenter Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}" VerticalAlignment="Center" />
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
   </Style>
-  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader">
-    <Setter Property="FontSize" Value="14" />
-    <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="Padding" Value="0,2,2,2" />
+  <Style Selector="MenuItem:disabled">
+    <Setter Property="Opacity" Value="0.5" />
   </Style>
-  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#ToggleButtonBackground">
+  <Style Selector="ComboBox">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid>
+          <Border Name="Background" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="1" CornerRadius="7" Padding="10,4">
+            <Grid ColumnDefinitions="*,Auto">
+              <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding SelectionBoxItem}"
+                                ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" VerticalAlignment="Center" ClipToBounds="True" />
+              <Path Name="Chevron" Grid.Column="1" Data="M1,1 L5,5 L9,1" Stroke="{DynamicResource MutedBrush}"
+                    StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" VerticalAlignment="Center" Margin="8,0,0,0" />
+            </Grid>
+          </Border>
+          <Popup Name="PART_Popup" Placement="Bottom" VerticalOffset="4" IsLightDismissEnabled="True"
+                 IsOpen="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                 MinWidth="{Binding Bounds.Width, RelativeSource={RelativeSource TemplatedParent}}">
+            <Border Classes="menuSurface" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+              <ScrollViewer Name="PART_ScrollViewer" HorizontalScrollBarVisibility="Disabled">
+                <ItemsPresenter Name="PART_ItemsPresenter" ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </Border>
+          </Popup>
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ComboBox[IsDropDownOpen=True] /template/ Border#Background">
+    <Setter Property="BorderBrush" Value="{DynamicResource BlueBrush}" />
+  </Style>
+  <Style Selector="ComboBox[IsDropDownOpen=True] /template/ Path#Chevron">
+    <Setter Property="Data" Value="M1,5 L5,1 L9,5" />
+  </Style>
+  <Style Selector="ComboBoxItem">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="Item" CornerRadius="7" Padding="10,6" Background="Transparent">
+          <Grid ColumnDefinitions="*,22">
+            <ContentPresenter Name="ChoiceLabel" Background="Transparent" Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalAlignment="Center" />
+            <Path Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M1,6 L5,10 L13,2"
+                  Stroke="{DynamicResource BlueBrush}" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                  IsVisible="{TemplateBinding IsSelected}" />
+          </Grid>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="MenuItem:selected /template/ Border#Item, MenuItem:pointerover /template/ Border#Item,
+                   ComboBoxItem:pointerover /template/ Border#Item, ComboBoxItem:focus-visible /template/ Border#Item">
     <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
   </Style>
-  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pressed /template/ Border#ToggleButtonBackground">
-    <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
+  <!-- Fluent applies a second selection fill directly to the content presenter. -->
+  <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#ChoiceLabel,
+                   ComboBoxItem:pointerover /template/ ContentPresenter#ChoiceLabel,
+                   ComboBoxItem:pressed /template/ ContentPresenter#ChoiceLabel">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
   </Style>
-  <Style Selector="Expander.analysis /template/ ToggleButton#ExpanderHeader">
+  <Style Selector="ComboBoxItem:selected /template/ Border#Item">
+    <Setter Property="Background" Value="{DynamicResource ButtonBrush}" />
+  </Style>
+  <Style Selector="Border.disclosure">
     <Setter Property="Background" Value="{DynamicResource CardAltBrush}" />
-    <Setter Property="Padding" Value="12,6,8,6" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="12" />
+    <Setter Property="Padding" Value="12" />
+  </Style>
+  <Style Selector="Border.appRow">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="Margin" Value="0,1" />
+  </Style>
+  <Style Selector="Border.appRow.nested">
+    <Setter Property="Background" Value="{DynamicResource CardAltBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="Margin" Value="12,0,0,0" />
+    <Setter Property="CornerRadius" Value="0,8,8,0" />
+  </Style>
+  <Style Selector="Border.appRow.expanded">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+  </Style>
+  <Style Selector="Button.tagChip">
+    <Setter Property="Background" Value="{DynamicResource SelectionBrush}" />
+  </Style>
+  <Style Selector="Button.category, Button.tagChip">
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="7" />
+  </Style>
+  <Style Selector="Button.category /template/ ContentPresenter#PART_ContentPresenter">
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+  <Style Selector="Border.appRow:pointerover">
+    <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+  </Style>
+  <Style Selector="Button.tagChip:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+  </Style>
+  <!-- Keep the native drag target while drawing a slim, rounded indicator. -->
+  <Style Selector="ScrollBar:vertical /template/ Thumb">
+    <Setter Property="MinWidth" Value="4" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Background="Transparent">
+          <Border Name="Indicator" Width="4" CornerRadius="3" HorizontalAlignment="Center"
+                  Background="{DynamicResource MutedBrush}" Opacity="0.85" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="ScrollBar:vertical /template/ Thumb:pointerover /template/ Border#Indicator">
+    <Setter Property="Width" Value="6" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="ToolTip">
+    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="MaxWidth" Value="440" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="menuSurface" Padding="12,8" CornerRadius="10">
+          <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Expander /template/ Border.disclosure">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Expander">
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Classes="disclosure" Padding="0">
+          <StackPanel>
+            <ToggleButton Name="ExpanderHeader" HorizontalAlignment="Stretch" Cursor="Hand"
+                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                          Content="{TemplateBinding Header}" Foreground="{DynamicResource TextBrush}">
+              <ToggleButton.Template>
+                <ControlTemplate>
+                  <Border Name="HeaderRow" Padding="14,12" CornerRadius="11" Background="Transparent">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <ContentPresenter Content="{TemplateBinding Content}" VerticalAlignment="Center" />
+                      <Path Grid.Column="1" Name="Chevron" Data="M1,1 L6,6 L11,1" Margin="10,0,2,0"
+                            Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6" StrokeLineCap="Round"
+                            StrokeJoin="Round" VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+                </ControlTemplate>
+              </ToggleButton.Template>
+            </ToggleButton>
+            <Border Name="SleepBody" IsVisible="{TemplateBinding IsExpanded}" Margin="14,0"
+                    Padding="0,12,0,14" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}">
+              <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" />
+            </Border>
+          </StackPanel>
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:checked /template/ Path#Chevron">
+    <Setter Property="Data" Value="M1,6 L6,1 L11,6" />
+    <Setter Property="Stroke" Value="{DynamicResource BlueBrush}" />
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pointerover /template/ Border#HeaderRow">
+    <Setter Property="Background" Value="{DynamicResource RowHoverBrush}" />
+  </Style>
+  <Style Selector="Expander /template/ ToggleButton#ExpanderHeader:pressed /template/ Border#HeaderRow">
+    <Setter Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
   </Style>
   <Style Selector="ToggleSwitch, CheckBox">
     <Setter Property="FontSize" Value="14" />
@@ -209,7 +397,7 @@
                    Window.motion Border#SelectionResults[IsVisible=True],
                    Window.motion Grid.appData:not(.grouped),
                    Window.motion Grid.records[IsVisible=True],
-                   Window.motion Expander:expanded /template/ Border#ExpanderContent">
+                   Window.motion Expander:expanded /template/ Border#SleepBody">
     <Style.Animations>
       <Animation Duration="0:0:0.135" Easing="QuadraticEaseOut">
         <KeyFrame Cue="0%">

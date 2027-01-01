@@ -21,6 +21,7 @@
     <AvaloniaResource Include="Assets/**/*.svg" />
     <Compile Include="../WattLedger.Desktop/ChartGestureScale.cs" Link="Shared/ChartGestureScale.cs" />
     <Compile Include="../WattLedger.Desktop/ChartSeries.cs" Link="Shared/ChartSeries.cs" />
+    <Compile Include="../WattLedger.Desktop/ChartTimeline.cs" Link="Shared/ChartTimeline.cs" />
     <Compile Include="../WattLedger.Desktop/PowerChartLayout.cs" Link="Shared/PowerChartLayout.cs" />
     <Compile Include="../WattLedger.Desktop/DashboardDataLoader.cs" Link="Shared/DashboardDataLoader.cs" />
     <Compile Include="../WattLedger.Desktop/ReportRefreshGate.cs" Link="Shared/ReportRefreshGate.cs" />
@@ -41,6 +42,7 @@
     <Compile Include="../WattLedger.Desktop/OverviewReadings.cs" Link="Shared/OverviewReadings.cs" />
     <Compile Include="../WattLedger.Desktop/QuickPreview.cs" Link="Shared/QuickPreview.cs" />
     <Compile Include="../WattLedger.Desktop/AppEnergyChart.cs" Link="Shared/AppEnergyChart.cs" />
+    <Compile Include="../WattLedger.Desktop/AppTags.cs" Link="Shared/AppTags.cs" />
     <Compile Include="../WattLedger.Desktop/ClosePreference.cs" Link="Shared/ClosePreference.cs" />
     <Compile Include="../WattLedger.Desktop/UpdateCheck.cs" Link="Shared/UpdateCheck.cs" />
     <Compile Include="../WattLedger.Desktop/UpdatePackage.cs" Link="Shared/UpdatePackage.cs" />

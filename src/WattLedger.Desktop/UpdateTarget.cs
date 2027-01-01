@@ -41,9 +41,38 @@ internal sealed record UpdateTarget(string Name, string Executable)
         return new(exe == "/usr/lib/wattledger/desktop/WattLedger.Linux" ? Debian : LinuxZip, exe);
     }
 
-    // The Windows installer owns relaunch. Other targets can finish recording until the user restarts.
-    internal async Task<bool> InstallAsync(string file)
+    internal sealed record Installation(long Length, DateTime Modified);
+    internal sealed class ChangedException : IOException;
+
+    internal Installation? Snapshot()
     {
+        try
+        {
+            var file = new FileInfo(Executable);
+            return file.Exists ? new(file.Length, file.LastWriteTimeUtc) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    internal bool IsUnchanged(Installation? original)
+    {
+        // A package manager can replace the file while the old recorder keeps running.
+        if (original is null) return false;
+        if (OperatingSystem.IsLinux() && Executable == Environment.ProcessPath)
+        {
+            try
+            {
+                if (new FileInfo("/proc/self/exe").LinkTarget != Executable) return false;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+        }
+        return original == Snapshot();
+    }
+
+    // The Windows installer owns relaunch. Other targets can finish recording until the user restarts.
+    internal async Task<bool> InstallAsync(string file, Installation? original)
+    {
+        if (!IsUnchanged(original)) throw new ChangedException();
         switch (Name)
         {
             case Setup:
@@ -75,14 +104,14 @@ internal sealed record UpdateTarget(string Name, string Executable)
                 return false;
             case WindowsZip:
             case LinuxZip:
-                await Task.Run(() => ReplacePortable(file));
+                await Task.Run(() => ReplacePortable(file, original));
                 return false;
             default:
                 throw new InvalidDataException();
         }
     }
 
-    private void ReplacePortable(string file)
+    private void ReplacePortable(string file, Installation? original)
     {
         // Only the single-file executable is needed. Never extract paths supplied by a ZIP.
         using var zip = ZipFile.OpenRead(file);
@@ -93,6 +122,9 @@ internal sealed record UpdateTarget(string Name, string Executable)
         try
         {
             entry.ExtractToFile(staged);
+            using var lease = new FileStream(Executable + ".update-lock", FileMode.OpenOrCreate,
+                FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose);
+            if (!IsUnchanged(original)) throw new ChangedException();
             if (!OperatingSystem.IsWindows())
             {
                 File.SetUnixFileMode(staged, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);

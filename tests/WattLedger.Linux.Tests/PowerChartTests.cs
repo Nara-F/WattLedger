@@ -6,12 +6,138 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using WattLedger.Core.Engine;
 using WattLedger.Linux;
 
 namespace WattLedger.Linux.Tests;
 
 public sealed class PowerChartTests
 {
+    [Fact]
+    public void Long_gaps_fold_without_changing_inspection_selection_energy_or_zoom_anchor()
+    {
+        var start = new DateTimeOffset(2026, 11, 1, 8, 0, 0, TimeSpan.Zero);
+        var samples = Enumerable.Range(0, 21).Select(i => new PowerPoint(start.AddMinutes(i), 12, 85))
+            .Concat(Enumerable.Range(0, 21).Select(i => new PowerPoint(start.AddMinutes(i + 260), 12, 75))).ToArray();
+        var state = new ChartInteractionState();
+        state.OnSamplesChanged(samples);
+        state.ResetView(samples);
+        var layout = PowerChartLayout.Calculate(samples, 800, 300);
+        var gap = Assert.Single(layout.Gaps);
+        Assert.Equal("4h", gap.Duration);
+        Assert.InRange(gap.Right - gap.Left, 20, 80);
+        Assert.Null(layout.Inspect(samples, gap.Center));
+        Assert.Equal(2, layout.PowerRuns.Count);
+        Assert.Equal(2, layout.BatteryRuns.Count);
+        Assert.DoesNotContain(layout.TimeTicks, tick => tick.X > gap.Left && tick.X < gap.Right);
+        var anchor = samples[^8].Timestamp;
+        var x = layout.XAt(anchor);
+        Assert.Equal(samples[^8], layout.Inspect(samples, x));
+        var stats = ChartSeries.Summarize(samples, start, samples[^1].Timestamp);
+        Assert.Equal(280 * 60, stats.DurationSeconds);
+        Assert.Equal(40 * 60, stats.CoveredSeconds);
+        Assert.Equal(8, stats.NetEnergyWh, 8);
+        state.ZoomAt(samples, .8, (x - layout.PlotLeft) / (layout.PlotRight - layout.PlotLeft));
+        var zoom = PowerChartLayout.Calculate(samples, 800, 300, viewport: state.Viewport);
+        Assert.Equal(x, zoom.XAt(anchor), 6);
+        Assert.Equal(anchor, zoom.Inspect(samples, x)?.Timestamp);
+    }
+
+    [Fact]
+    public void Only_fully_missing_long_intervals_fold_and_short_breaks_remain_disconnected()
+    {
+        var start = DateTimeOffset.UtcNow;
+        var samples = Enumerable.Range(0, 21).Select(i => new PowerPoint(start.AddMinutes(i),
+            i is > 3 and < 16 ? null : 10, i is > 8 and < 16 ? null : 75)).ToArray();
+        var layout = PowerChartLayout.Calculate(samples, 600, 200);
+        var gap = Assert.Single(layout.Gaps);
+        Assert.Equal(samples[8].Timestamp, gap.Range.Start);
+        Assert.Equal(samples[16].Timestamp, gap.Range.End);
+        var shortBreak = PowerChartLayout.Calculate([samples[0], samples[1], samples[5], samples[6]], 600, 200);
+        Assert.Empty(shortBreak.Gaps);
+        Assert.Equal(2, shortBreak.BatteryRuns.Count);
+    }
+
+    [Fact]
+    public void Selection_edges_and_hover_stay_in_the_plot_without_expanding_short_intervals()
+    {
+        var start = DateTimeOffset.UtcNow;
+        var end = start.AddHours(8);
+        PowerPoint[] samples = [new(start, -32), new(end.AddSeconds(-1), 44), new(end, 12)];
+        var layout = PowerChartLayout.Calculate(samples, 640, 260);
+        var narrow = ChartSeries.Summarize(samples, end, end.AddSeconds(-1));
+        var band = layout.SelectionBand(narrow)!.Value;
+        Assert.InRange(band.Right - band.Left, 0.001, 1);
+        Assert.InRange(band.StartEdge!.Value, layout.PlotRight - 1, layout.PlotRight);
+        Assert.Null(band.EndEdge);
+        Assert.Null(layout.Inspect(samples, (layout.PlotLeft + layout.PlotRight) / 2));
+        Assert.Equal(samples[^1], layout.Inspect(samples, layout.PlotRight));
+        Assert.True(layout.HoverTextX(end, 160) + 160 < layout.PlotRight);
+        Assert.True(layout.HoverTextX(start, 160) > layout.PlotLeft);
+        Assert.Null(layout.SelectionBand(narrow with { Start = end.AddSeconds(1), End = end.AddSeconds(2) }));
+        var clipped = layout.SelectionBand(narrow with { Start = start.AddHours(-1) })!.Value;
+        Assert.Equal(layout.PlotLeft, clipped.Left);
+        Assert.Null(clipped.StartEdge);
+        Assert.NotNull(clipped.EndEdge);
+        Assert.Equal(layout.ZeroY, (layout.PlotTop + layout.PlotBottom) / 2);
+    }
+
+    [AvaloniaFact]
+    public async Task Right_edge_drag_shows_point_then_live_range_and_keeps_the_summary_after_release()
+    {
+        var root = Directory.CreateTempSubdirectory("wattledger-selection-");
+        using var service = new WattLedgerService(Path.Combine(root.FullName, "ledger.sqlite"));
+        service.Database.Initialize();
+        var window = new MainWindow(service, false, () => { }, monitorTrayHost: false) { Width = 780, Height = 580 };
+        try
+        {
+            window.Show();
+            await window.ReportRefreshTask;
+            var controls = window.GetVisualDescendants().ToArray();
+            var chart = Assert.Single(controls.OfType<PowerChart>());
+            var results = Assert.Single(controls.OfType<Border>(), item => item.Name == "SelectionResults");
+            var context = Assert.Single(controls.OfType<TextBlock>(), item => item.Name == "SelectionContext");
+            var summary = Assert.Single(controls.OfType<TextBlock>(), item => item.Name == "SelectionSummary");
+            var start = new DateTimeOffset(DateTime.Today.AddHours(8));
+            chart.Samples = Enumerable.Range(0, 28801).Where(i => i < 4800 || i > 25200)
+                .Select(i => new PowerPoint(start.AddSeconds(i), i < 1200 ? -32 : 28 + 16 * Math.Sin(i * .49), 90 - i / 700)).ToArray();
+            chart.ResetView();
+            chart.InteractionMode = ChartInteractionMode.Select;
+            window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
+            var end = chart.TranslatePoint(new Point(chart.Bounds.Width - 48, 60), window)!.Value;
+            window.MouseDown(end, MouseButton.Left);
+            Assert.NotNull(chart.Selection?.Point);
+            Assert.Contains("W", context.Text);
+            Assert.Contains("%", context.Text);
+            Assert.False(results.IsVisible);
+            window.MouseMove(end - new Point(4, 0));
+            Assert.True(results.IsEffectivelyVisible);
+            var first = context.Text;
+            window.MouseMove(end - new Point(12, 0));
+            Assert.NotEqual(first, context.Text);
+            Assert.Contains("→", context.Text);
+            Assert.True(summary.IsEffectivelyVisible);
+            Assert.Equal(SelectionReadings.From(chart.Selection!).Details, summary.Text);
+            window.MouseUp(end - new Point(12, 0), MouseButton.Left);
+            window.UpdateLayout();
+            Assert.True(results.IsEffectivelyVisible);
+            Assert.True(results.TranslatePoint(new Point(0, results.Bounds.Height), window)!.Value.Y <= window.Bounds.Height - 18);
+            SettingsPageTests.Capture(window, "narrow-selection");
+            chart.ClearSelection();
+            Assert.False(results.IsVisible);
+            Assert.Empty(context.Text!);
+        }
+        finally
+        {
+            await window.DisposeAsync();
+            window.Hide();
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            root.Delete(true);
+        }
+    }
+
     [Fact]
     public void Selection_readings_keep_gaps_distinct_from_measured_zero()
     {

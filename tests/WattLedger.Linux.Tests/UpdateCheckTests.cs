@@ -11,7 +11,7 @@ using WattLedger.Desktop;
 
 namespace WattLedger.Linux.Tests;
 
-public sealed class UpdateCheckTests
+public sealed class UpdateCheckTests : IDisposable
 {
     private sealed class Handler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> respond) : HttpMessageHandler
     {
@@ -20,7 +20,8 @@ public sealed class UpdateCheckTests
     }
 
     private static readonly string NewTag = $"v{UpdateCheck.Current.Major}.{UpdateCheck.Current.Minor + 10}.0";
-    private static readonly UpdateTarget Portable = new(UpdateTarget.LinuxZip, "WattLedger.Linux");
+    private readonly UpdateTarget Portable = new(UpdateTarget.LinuxZip, Path.GetTempFileName());
+    public void Dispose() => File.Delete(Portable.Executable);
 
     private static HttpResponseMessage Release(string tag, byte[]? data = null, string? name = UpdateTarget.LinuxZip)
     {
@@ -35,6 +36,80 @@ public sealed class UpdateCheckTests
         };
         var body = new { tag_name = tag, draft = false, prerelease = false, assets = new[] { asset } };
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(body)) };
+    }
+
+    [Fact]
+    public void Legacy_preferences_default_to_manual_and_preserve_unrelated_keys()
+    {
+        var path = Portable.Executable;
+        File.WriteAllText(path, """{"recordAppUsage":true,"theme":"Dark","legacy":17}""");
+        var prefs = new RecordingPreference(path);
+        Assert.False(prefs.LoadUpdateChecks());
+        prefs.SaveUpdateChecks(true);
+        Assert.True(new RecordingPreference(path).LoadUpdateChecks());
+        Assert.True(prefs.Load());
+        Assert.Equal(ThemeMode.Dark, new ThemePreference(path).Load());
+        using var json = JsonDocument.Parse(File.ReadAllText(path));
+        Assert.Equal(17, json.RootElement.GetProperty("legacy").GetInt32());
+    }
+
+    [Fact]
+    public async Task Startup_never_downloads_or_duplicates_manual_checks()
+    {
+        var response = new TaskCompletionSource<HttpResponseMessage>();
+        int calls = 0;
+        using var client = new HttpClient(new Handler((_, _) => { calls++; return response.Task; }));
+        using var check = new UpdateCheck(client, Portable);
+        await check.CheckOnStartupAsync(false);
+        Assert.Equal(0, calls);
+        var pending = check.CheckOnStartupAsync(true);
+        await check.ActivateAsync();
+        await check.CheckOnStartupAsync(true);
+        response.SetResult(Release(NewTag));
+        await pending;
+        await check.CheckOnStartupAsync(true);
+        Assert.Equal(UpdateState.Available, check.State);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Removed_installation_blocks_both_startup_and_manual_network_requests()
+    {
+        var requests = 0;
+        using var client = new HttpClient(new Handler((_, _) =>
+        {
+            requests++;
+            return Task.FromResult(Release(NewTag));
+        }));
+        using var check = new UpdateCheck(client, Portable);
+        File.Delete(Portable.Executable);
+        await check.CheckOnStartupAsync(true);
+        await check.ActivateAsync();
+        Assert.Equal(UpdateState.InstallationChanged, check.State);
+        Assert.Equal(0, requests);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task External_installation_is_never_overwritten(bool duringDownload)
+    {
+        int calls = 0;
+        using var client = new HttpClient(new Handler((_, _) =>
+        {
+            if (++calls == 1) return Task.FromResult(Release(NewTag));
+            File.WriteAllText(Portable.Executable, "external");
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            { Content = new ByteArrayContent([1, 2, 3]) });
+        }));
+        using var check = new UpdateCheck(client, Portable);
+        await check.CheckOnStartupAsync(true);
+        if (!duringDownload) File.WriteAllText(Portable.Executable, "external");
+        await check.ActivateAsync();
+        Assert.Equal(UpdateState.InstallationChanged, check.State);
+        Assert.False(check.CanActivate);
+        Assert.Equal(duringDownload ? 2 : 1, calls);
+        Assert.Equal("external", File.ReadAllText(Portable.Executable));
     }
 
     [AvaloniaFact]
@@ -70,6 +145,7 @@ public sealed class UpdateCheckTests
             action.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal("下载并安装", action.Content);
             Assert.Equal(1, calls);
+            window.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "SettingsPage").ScrollToEnd();
             SettingsPageTests.Capture(window, "update-available");
             var cancelled = new TaskCompletionSource();
             check.Changed += () =>

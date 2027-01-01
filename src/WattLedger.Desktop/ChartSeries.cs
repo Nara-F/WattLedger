@@ -32,8 +32,10 @@ internal readonly record struct ChartTimeRange(DateTimeOffset Start, DateTimeOff
 internal sealed record ChartSelectionStatistics(
     DateTimeOffset Start, DateTimeOffset End, int SampleCount,
     double CoveredSeconds, double NetEnergyWh, double DischargeEnergyWh, double ChargeEnergyWh,
-    double? AverageWatts, double? MinimumWatts, double? MaximumWatts)
+    double? AverageWatts, double? MinimumWatts, double? MaximumWatts,
+    PowerPoint? StartSample, PowerPoint? EndSample)
 {
+    public PowerPoint? Point => Start == End ? StartSample : null;
     public double DurationSeconds => (End - Start).TotalSeconds;
     public double Coverage => DurationSeconds > 0 ? CoveredSeconds / DurationSeconds : 0;
 }
@@ -95,7 +97,9 @@ internal static class ChartSeries
         var end = a <= b ? b : a;
         var first = LowerBound(ordered, start);
         var last = LowerBound(ordered, end);
-        var count = last - first + (last < ordered.Count && ordered[last].Timestamp == end ? 1 : 0);
+        var startSample = first < ordered.Count && ordered[first].Timestamp == start ? ordered[first] : null;
+        var endSample = last < ordered.Count && ordered[last].Timestamp == end ? ordered[last] : null;
+        var count = last - first + (endSample is null ? 0 : 1);
         double covered = 0, discharge = 0, charge = 0;
         double? minimum = null, maximum = null;
         void Observe(double watts)
@@ -136,6 +140,7 @@ internal static class ChartSeries
         }
         var net = discharge - charge;
         return new(start, end, count, covered, net, discharge, charge,
-            covered > 0 ? net * 3600 / covered : null, minimum, maximum);
+            covered > 0 ? net * 3600 / covered : null, minimum, maximum,
+            startSample, endSample);
     }
 }

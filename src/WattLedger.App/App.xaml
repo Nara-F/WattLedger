@@ -41,6 +41,27 @@
             </Style>
 
             <!-- Tray, export and chart commands share menu styles. -->
+            <Style TargetType="ToolTip">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="FontSize" Value="13" />
+                <Setter Property="MaxWidth" Value="440" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToolTip">
+                            <Border Background="{DynamicResource CardBrush}" CornerRadius="10" Padding="12,8"
+                                    BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}">
+                                <ContentPresenter>
+                                    <ContentPresenter.Resources>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="TextWrapping" Value="Wrap" />
+                                        </Style>
+                                    </ContentPresenter.Resources>
+                                </ContentPresenter>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
             <Style TargetType="ContextMenu">
                 <Style.Resources>
                     <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
@@ -79,9 +100,9 @@
                         <Setter Property="Template">
                             <Setter.Value>
                                 <ControlTemplate TargetType="MenuItem">
-                                    <Border x:Name="Item" Padding="10,6" CornerRadius="7" Background="Transparent">
+                                    <Border x:Name="Item" MinHeight="36" Padding="10,6" CornerRadius="7" Background="Transparent">
                                         <DockPanel VerticalAlignment="Center">
-                                            <ContentPresenter x:Name="Symbol" ContentSource="Icon" Width="24" VerticalAlignment="Center" />
+                                            <ContentPresenter x:Name="Symbol" ContentSource="Icon" Width="28" VerticalAlignment="Center" />
                                             <TextBlock x:Name="Shortcut" DockPanel.Dock="Right" Margin="24,0,0,0"
                                                        Text="{TemplateBinding InputGestureText}" Foreground="{DynamicResource MutedBrush}" />
                                             <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
@@ -95,7 +116,7 @@
                                             <Setter TargetName="Shortcut" Property="Visibility" Value="Collapsed" />
                                         </Trigger>
                                         <Trigger Property="IsHighlighted" Value="True">
-                                            <Setter TargetName="Item" Property="Background" Value="{DynamicResource SelectionBrush}" />
+                                            <Setter TargetName="Item" Property="Background" Value="{DynamicResource RowHoverBrush}" />
                                         </Trigger>
                                         <Trigger Property="IsEnabled" Value="False">
                                             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
@@ -377,6 +398,13 @@
                 </Setter>
             </Style>
 
+            <Style x:Key="Disclosure" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardAltBrush}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="12" />
+                <Setter Property="Padding" Value="12" />
+            </Style>
             <Style TargetType="Expander">
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
@@ -384,6 +412,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Expander">
+                            <Border Style="{StaticResource Disclosure}" Padding="0">
                             <DockPanel>
                                 <ToggleButton DockPanel.Dock="Top" MinHeight="34" Cursor="Hand" Background="{TemplateBinding Background}"
                                               Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
@@ -391,7 +420,7 @@
                                               IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
-                                            <Border x:Name="HeaderRow" CornerRadius="10" Background="{TemplateBinding Background}" Padding="0,4,8,4">
+                                            <Border x:Name="HeaderRow" CornerRadius="11" Background="{TemplateBinding Background}" Padding="14,12">
                                                 <DockPanel VerticalAlignment="Center">
                                                     <Path x:Name="Arrow" DockPanel.Dock="Right" VerticalAlignment="Center"
                                                           Data="M1,1 L5,5 L9,1" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6"
@@ -402,6 +431,7 @@
                                             </Border>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsChecked" Value="True">
+                                                    <Setter TargetName="Arrow" Property="Stroke" Value="{DynamicResource BlueBrush}" />
                                                     <Setter TargetName="Arrow" Property="RenderTransform">
                                                         <Setter.Value><RotateTransform Angle="180" /></Setter.Value>
                                                     </Setter>
@@ -416,10 +446,11 @@
                                         </ControlTemplate>
                                     </ToggleButton.Template>
                                 </ToggleButton>
-                                <ContentPresenter x:Name="Body" Visibility="Collapsed"
+                                <ContentPresenter x:Name="Body" Margin="12,6,12,12" Visibility="Collapsed"
                                                   HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                             </DockPanel>
+                            </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsExpanded" Value="True">
                                     <Setter TargetName="Body" Property="Visibility" Value="Visible" />
@@ -444,7 +475,7 @@
                                         <ControlTemplate TargetType="ToggleButton">
                                             <Border x:Name="Face" Background="{DynamicResource ButtonBrush}" CornerRadius="7"
                                                     BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                                                <Path Data="M1,1 L5,5 L9,1" StrokeThickness="1.6" Stroke="{DynamicResource MutedBrush}"
+                                                <Path x:Name="Chevron" Data="M1,1 L5,5 L9,1" StrokeThickness="1.6" Stroke="{DynamicResource MutedBrush}"
                                                       HorizontalAlignment="Right" Margin="0,0,10,0" VerticalAlignment="Center"
                                                       StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
                                             </Border>
@@ -453,7 +484,8 @@
                                                     <Setter TargetName="Face" Property="Background" Value="{DynamicResource ButtonHoverBrush}" />
                                                 </Trigger>
                                                 <Trigger Property="IsChecked" Value="True">
-                                                    <Setter TargetName="Face" Property="Background" Value="{DynamicResource ButtonPressedBrush}" />
+                                                    <Setter TargetName="Face" Property="BorderBrush" Value="{DynamicResource BlueBrush}" />
+                                                    <Setter TargetName="Chevron" Property="Data" Value="M1,5 L5,1 L9,5" />
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -466,7 +498,7 @@
                                 <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                        VerticalOffset="4" AllowsTransparency="True" Focusable="False">
                                     <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                            CornerRadius="9" BorderThickness="1" Padding="4"
+                                            CornerRadius="12" BorderThickness="1" Padding="6"
                                             MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
                                             MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                         <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -491,14 +523,19 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ComboBoxItem">
-                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" CornerRadius="6"
-                                    Padding="{TemplateBinding Padding}" MinHeight="30">
-                                <ContentPresenter VerticalAlignment="Center" />
+                            <Border x:Name="ItemBorder" Background="{TemplateBinding Background}" CornerRadius="7"
+                                    Padding="10,6" MinHeight="36">
+                                <DockPanel>
+                                    <Path DockPanel.Dock="Right" Width="14" Margin="8,0,0,0" VerticalAlignment="Center"
+                                          x:Name="Check" Opacity="0" Data="M1,6 L5,10 L13,2" Stroke="{DynamicResource BlueBrush}"
+                                          StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
+                                    <ContentPresenter VerticalAlignment="Center" />
+                                </DockPanel>
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsSelected" Value="True">
-                                    <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource SelectionBrush}" />
-                                    <Setter Property="FontWeight" Value="SemiBold" />
+                                    <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource ButtonBrush}" />
+                                    <Setter TargetName="Check" Property="Opacity" Value="1" />
                                 </Trigger>
                                 <Trigger Property="IsHighlighted" Value="True">
                                     <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource RowHoverBrush}" />

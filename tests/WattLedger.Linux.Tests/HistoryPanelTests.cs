@@ -130,16 +130,20 @@ public sealed class HistoryPanelTests
             {
                 ThemeResources.Refresh(Application.Current!);
                 var morning = new DateTimeOffset(DateTime.Today.AddHours(8));
-                service.Database.UpsertSession(new SessionRecord
+                for (var i = 0; i < 16; i++)
                 {
-                    Type = "Battery",
-                    Start = morning,
-                    End = morning.AddHours(2),
-                    StartPercent = 96,
-                    EndPercent = 64,
-                    EnergyWh = 16,
-                    AverageWatts = 8
-                });
+                    var interval = morning.AddMinutes(i * 7.5);
+                    service.Database.UpsertSession(new SessionRecord
+                    {
+                        Type = "Battery",
+                        Start = interval,
+                        End = interval.AddMinutes(7.5),
+                        StartPercent = 96 - i * 2,
+                        EndPercent = 94 - i * 2,
+                        EnergyWh = 1,
+                        AverageWatts = 8
+                    });
+                }
                 for (var i = 1; i < 30; i++)
                 {
                     if (i == 11) continue; // Leave one unrecorded day on the time axis.
@@ -222,6 +226,27 @@ public sealed class HistoryPanelTests
                 .Single(t => t.IsEffectivelyVisible && t.Name == "DayEnergy").Text);
             var sleep = window.GetVisualDescendants().OfType<Expander>().Single(x => x.Name == "SleepDetails");
             Assert.True(sleep.IsExpanded);
+            SettingsPageTests.Capture(window, "sleep-expanded");
+            if (Environment.GetEnvironmentVariable("WATTLEDGER_HISTORY_SCREENSHOT") is { Length: > 0 })
+            {
+                var app = Application.Current!;
+                var originalTheme = app.RequestedThemeVariant;
+                try
+                {
+                    app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
+                    ThemeResources.Refresh(app);
+                    SettingsPageTests.Capture(window, "sleep-light");
+                    today.IsChecked = true;
+                    window.UpdateLayout();
+                    SettingsPageTests.Capture(window, "ledger-scroll-light");
+                    month.IsChecked = true;
+                }
+                finally
+                {
+                    app.RequestedThemeVariant = originalTheme;
+                    ThemeResources.Refresh(app);
+                }
+            }
             sleep.IsExpanded = false;
             window.UpdateLayout();
             Assert.DoesNotContain(window.GetVisualDescendants().OfType<TextBlock>(), x => x.IsEffectivelyVisible && x.Text?.Contains("此前 4 次睡眠") == true);

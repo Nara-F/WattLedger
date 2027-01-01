@@ -28,9 +28,11 @@ System notifications are off by default. Enabling them shares the last average w
 
 **Settings → Recording and alerts → Record app usage** is off by default. Enabling it stores per-minute aggregates in the selected local database, including executable names, CPU seconds, process counts, coverage and available energy estimates with their source. Raw process snapshots, command lines and window titles are not stored by this recorder. The preference applies to the desktop for this user, including later launches with a different database. Turning it off flushes the current minute and stops future collection. It does not erase existing rows or change separate foreground-process readings.
 
+The desktop stores manually assigned tags and their executable names in the local preferences file. Each tag replaces the automatic category for that name in the desktop view. **Reset to automatic** removes the saved assignment. The ledger and command-line reports are unchanged.
+
 ## Checking for updates
 
-Recording and reports work offline. Choosing **Settings → Check for updates** sends an HTTPS request to `api.github.com/repos/Nara-F/WattLedger/releases/latest`. GitHub receives your IP address and the WattLedger version in the request header. The request contains no ledger entries, device identifiers or app names from your records. There are no scheduled checks.
+Recording and reports work offline. Choosing **Settings → Check for updates** sends an HTTPS request to `api.github.com/repos/Nara-F/WattLedger/releases/latest`. GitHub receives your IP address and the WattLedger version in the request header. The request contains no ledger entries, device identifiers or app names from your records. Packaged builds can also make this same request once at launch, including a tray launch, if you enable **Check for updates at startup**. This option defaults to off, including for existing installations. A startup check never downloads or installs an update.
 
 If a newer stable version is available, **Download and install** requests the matching installer or portable archive from GitHub and its release asset servers. The file name identifies your operating system and packaging format. Downloads include the current version in the user agent and no ledger data. You can cancel during download.
 

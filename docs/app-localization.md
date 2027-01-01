@@ -17,7 +17,7 @@ This is desktop presentation only. Stored session types, CSV/JSON fields, CLI/re
 
 The chart toolbar keeps Pan/Select, the live control and **More**. The More menu contains Zoom in/out, Earlier/Later, Fit today, Fit selection and Clear selection. Dragging, scrolling, pinch where supported and keyboard shortcuts remain available.
 
-**Selection analysis** expands the manual From/To inputs and Calculate button. Selection statistics stay visible without opening it. Navigation instructions and the distinction between power-integrated ranges and capacity-calibrated ledger totals remain available as help.
+The footer shows the sample or interval as you select it. Click the time range to edit the From/To fields. Navigation instructions and the distinction between power-integrated ranges and capacity-calibrated ledger totals remain available as help.
 
 The sidebar separates **Overview**, **Applications** and **Sessions** from **Actions** and **Settings**. Actions includes export, settings, the data folder, hide and quit. Settings groups appearance, tray hover preview, startup and closing, notifications and application recording. Ctrl+, opens Settings and Escape returns to the previous page.
 

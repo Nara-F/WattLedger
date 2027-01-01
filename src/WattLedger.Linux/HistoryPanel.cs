@@ -61,17 +61,17 @@ internal sealed partial class MainWindow
         _sleepHeading.TextWrapping = _sleepDetails.TextWrapping = TextWrapping.Wrap;
         _sleepSummary.HorizontalAlignment = HorizontalAlignment.Stretch;
         _sleepSummary.HorizontalContentAlignment = HorizontalAlignment.Stretch;
+        _sleepSummary.Margin = new Thickness(0, 18, 0, 0);
         _sleepSummary.Header = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 14,
-            Children = { _sleepLabel, _sleepAlert }
+            Spacing = 10,
+            Children = { Aniterial.Icon("Moon", 18), _sleepLabel, _sleepAlert }
         };
         _insight.TextWrapping = _warningText.TextWrapping = TextWrapping.Wrap;
         _sleepSummary.Content = new StackPanel
         {
             Spacing = 6,
-            Margin = new Thickness(0, 10, 0, 0),
             Children = { _sleepHeading, _sleepDetails, _insight }
         };
         _standbyWarning.Classes.Add("command");
@@ -87,7 +87,7 @@ internal sealed partial class MainWindow
         {
             Classes = { "page" },
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Content = new StackPanel { Children = { CreateDayChart(), _noDays, _sleepSummary } }
+            Content = new StackPanel { Margin = new Thickness(0, 0, 16, 0), Children = { CreateDayChart(), _noDays, _sleepSummary } }
         };
         history.IsVisible = false;
         month.IsCheckedChanged += (_, _) =>
@@ -100,9 +100,19 @@ internal sealed partial class MainWindow
         return panel;
     }
 
+    private static void ReserveScrollGutter(Grid header, StackPanel rows, double width)
+    {
+        var margin = header.Margin;
+        header.Margin = new Thickness(margin.Left, margin.Top, width, margin.Bottom);
+        rows.Margin = new Thickness(0, 0, width, 0);
+    }
+
     private static Grid Table(Grid header, StackPanel rows)
     {
-        var scroll = new ScrollViewer { Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        // Overlay scrollbars expand over the viewport on hover. Reserve the same
+        // space in the fixed header and scrolling rows to keep columns aligned.
+        ReserveScrollGutter(header, rows, 16);
+        var scroll = new ScrollViewer { Name = "LedgerScroll", Content = rows, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var table = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), Classes = { "records" } };
         Grid.SetRow(scroll, 1);
         table.Children.Add(header);
@@ -179,7 +189,6 @@ internal sealed partial class MainWindow
         }
         plot.Children.Add(_dayBars);
         _dayChart.Children.Add(plot);
-        _dayChart.Children.Add(new Border { Height = 1, Background = Brush("BorderBrush") });
         return _dayChart;
     }
 

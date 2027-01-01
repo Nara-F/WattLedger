@@ -150,6 +150,28 @@ internal sealed partial class MainWindow
                 _previewNotice
             }
         };
+        var automatic = new ToggleSwitch
+        {
+            Name = "CheckOnStartup",
+            OnContent = null,
+            OffContent = null,
+            IsChecked = _recording.LoadUpdateChecks()
+        };
+        automatic.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Check for updates at startup"));
+        automatic.Click += (_, _) =>
+        {
+            var enabled = automatic.IsChecked == true;
+            try
+            {
+                _recording.SaveUpdateChecks(enabled);
+                _settingsError.Text = "";
+            }
+            catch (Exception ex)
+            {
+                automatic.IsChecked = !enabled;
+                _settingsError.Text = AppText.Get("Could not save update preference") + " · " + ex.Message;
+            }
+        };
         _checkUpdates.Classes.Add("command");
         _checkUpdates.Click += async (_, _) => await _updates.ActivateAsync();
         _updates.Changed += RefreshUpdates;
@@ -166,6 +188,7 @@ internal sealed partial class MainWindow
         return new StackPanel
         {
             MaxWidth = 680,
+            Margin = new Thickness(0, 0, 16, 0),
             Spacing = 22,
             Children =
             {
@@ -178,14 +201,16 @@ internal sealed partial class MainWindow
                 Section("Recording and alerts", "Bell",
                     SettingRow("Standby drain alerts", _standbyAlerts),
                     SettingRow("Record app usage", _recordApps, "App names and CPU time stay on this device.")),
-                _settingsError,
-                new Grid
-                {
-                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-                    ColumnSpacing = 12,
-                    Margin = new Thickness(8, 0),
-                    Children = { _updateLabel, _checkUpdates }
-                }
+                Section("Updates", "Monitor",
+                    SettingRow("Check for updates at startup", automatic,
+                        "Checks GitHub for new versions. Downloads require confirmation."),
+                    new Grid
+                    {
+                        ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                        ColumnSpacing = 12,
+                        Children = { _updateLabel, _checkUpdates }
+                    }),
+                _settingsError
             }
         };
     }

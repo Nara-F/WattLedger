@@ -123,7 +123,6 @@ public sealed class SettingsPageTests
             });
             Dispatcher.UIThread.RunJobs();
             var chart = window.GetVisualDescendants().OfType<PowerChart>().Single();
-            var analysis = window.GetVisualDescendants().OfType<Expander>().Single(x => x.Name == "SelectionAnalysis");
             var results = window.GetVisualDescendants().OfType<Border>().Single(x => x.Name == "SelectionResults");
             Assert.False(results.IsVisible);
             Capture(window, "dashboard");
@@ -132,17 +131,18 @@ public sealed class SettingsPageTests
                 chart.Samples.Count > 4)
             {
                 var end = chart.Samples[^1].Timestamp;
+                chart.InteractionMode = ChartInteractionMode.Select;
                 chart.SelectRange(end.AddMinutes(-22), end.AddMinutes(-7));
+                chart.Pan(0);
                 window.UpdateLayout();
                 Assert.True(results.IsEffectivelyVisible);
                 Capture(window, "selection");
-                analysis.IsExpanded = true;
-                Capture(window, "analysis");
-                analysis.IsExpanded = false;
                 chart.ClearSelection();
+                chart.InteractionMode = ChartInteractionMode.Pan;
+                chart.FollowLive();
                 Assert.False(results.IsVisible);
             }
-            analysis.IsExpanded = true;
+            Click("EditRange");
             window.UpdateLayout();
             var fields = window.GetVisualDescendants().OfType<TextBox>().Where(x => x.Classes.Contains("time")).ToArray();
             Assert.Equal(2, fields.Length);
@@ -187,6 +187,7 @@ public sealed class SettingsPageTests
             Assert.False(label.IsVisible);
             Assert.Equal($"{3.36:0.00} Wh", total.Text);
             group.IsChecked = true;
+            window.UpdateLayout();
             Assert.Equal(4, window.GetVisualDescendants().OfType<Grid>().Single(x => x.Name == "EnergyPie").Children.Count);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == $"{2.07 / 73:0.00%}");
             Assert.Equal(5, appRows.Children.Count);
@@ -202,6 +203,14 @@ public sealed class SettingsPageTests
             Click("SessionsButton");
             window.UpdateLayout();
             Capture(window, "sessions");
+            var ledger = window.GetVisualDescendants().OfType<ScrollViewer>().Single(v => v.Name == "LedgerScroll");
+            ledger.MaxHeight = 170;
+            window.UpdateLayout();
+            Assert.True(ledger.Extent.Height > ledger.Viewport.Height);
+            var rows = Assert.IsType<StackPanel>(ledger.Content);
+            Assert.True(ledger.Bounds.Width - rows.Bounds.Width >= 16);
+            ledger.MaxHeight = double.PositiveInfinity;
+            window.UpdateLayout();
             Assert.Equal(new double[] { 73, 96, 96, 66 }, window.GetVisualDescendants().OfType<Border>()
                 .Where(b => b.IsEffectivelyVisible && b.Name == "EndingCharge").Select(b => b.Bounds.Width));
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), x => x.IsEffectivelyVisible && x.Text == "96% → 73%");
@@ -211,7 +220,7 @@ public sealed class SettingsPageTests
             void Click(string name) => window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name)
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Click("OpenSettings");
-            window.Height = 680;
+            window.Height = 932;
             window.Width = 980;
             window.UpdateLayout();
             var recording = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(x => x.Name == "RecordAppUsage");
@@ -226,6 +235,39 @@ public sealed class SettingsPageTests
             Assert.Equal("检查更新", updates.Content);
             Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == $"WattLedger {UpdateCheck.Current}");
             Capture(window, "settings");
+            window.Height = 680;
+            window.UpdateLayout();
+            var automatic = window.GetVisualDescendants().OfType<ToggleSwitch>().Single(t => t.Name == "CheckOnStartup");
+            Assert.False(automatic.IsChecked);
+            automatic.IsChecked = true;
+            Click("CheckOnStartup");
+            Assert.True(preference.LoadUpdateChecks());
+            automatic.IsChecked = false;
+            Click("CheckOnStartup");
+            Assert.False(preference.LoadUpdateChecks());
+            Click("ActionsButton");
+            var actions = window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "ActionsButton").ContextMenu!;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(actions.IsOpen);
+            var commands = actions.GetVisualDescendants().OfType<MenuItem>().ToArray();
+            Assert.Equal(7, commands.Length);
+            Assert.All(commands, command => Assert.NotNull(command.Icon));
+            Capture(window, "actions-open");
+            actions.Close();
+            var choices = window.GetVisualDescendants().OfType<ComboBox>().Where(x => x.IsEffectivelyVisible).ToArray();
+            Assert.Equal(3, choices.Length);
+            foreach (var choice in choices)
+            {
+                choice.IsDropDownOpen = true;
+                Dispatcher.UIThread.RunJobs();
+                var selected = Assert.IsType<ComboBoxItem>(choice.ContainerFromIndex(choice.SelectedIndex));
+                Assert.True(selected.IsSelected);
+                var choiceLabel = selected.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ContentPresenter>().Single(x => x.Name == "ChoiceLabel");
+                Assert.Equal(Avalonia.Media.Colors.Transparent, Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(choiceLabel.Background).Color);
+                Assert.Contains(selected.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>(), path => path.IsVisible);
+                Capture(window, choice.SelectedItem switch { ThemeMode => "theme-open", AppLanguage => "language-open", _ => "close-open" });
+                choice.IsDropDownOpen = false;
+            }
             Assert.Null(recording.KnobTransitions);
             window.Classes.Add("motion");
             Assert.NotNull(recording.KnobTransitions);
@@ -248,16 +290,34 @@ public sealed class SettingsPageTests
                 {
                     app.RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Light;
                     ThemeResources.Refresh(app);
-                    AppText.SetLanguage(AppLanguage.English);
                     window.Width = 1080;
                     window.Height = 800;
-                    analysis.IsExpanded = false;
+                    Click("EditRange");
+                    var samples = chart.Samples;
+                    var random = new Random(42);
+                    chart.Samples = Enumerable.Range(0, 28801)
+                        .Where(i => i < 6400 || i is > 9500 and < 10000 || i > 25200)
+                        .Select(i => new PowerPoint(start.AddHours(2).AddSeconds(i),
+                            i is > 5400 and < 6400 ? -33 + random.NextDouble() :
+                            16 + 9 * Math.Pow(Math.Sin(i / 256d), 2) + 23 * Math.Pow(random.NextDouble(), 4),
+                            i < 5400 ? 96 - i / 200 : i < 25200 ? 88 : 88 - (i - 25200) / 240))
+                        .ToArray();
+                    chart.ResetView();
+                    chart.InteractionMode = ChartInteractionMode.Select;
+                    chart.SelectRange(chart.Samples[^1].Timestamp.AddMinutes(-9), chart.Samples[^1].Timestamp);
+                    Capture(window, "dense-selection");
+                    chart.ClearSelection();
+                    chart.Samples = samples;
+                    chart.InteractionMode = ChartInteractionMode.Pan;
+                    chart.FollowLive();
+                    AppText.SetLanguage(AppLanguage.English);
                     Capture(window, "overview-en");
                     Click("OpenSettings");
+                    window.Height = 932;
                     Capture(window, "settings-en");
                     Assert.Equal("Check for updates", updates.Content);
                     Click("CloseSettings");
-                    analysis.IsExpanded = true;
+                    Click("EditRange");
                     window.Width = 780;
                     window.Height = 580;
                     Capture(window, "light");
@@ -374,9 +434,15 @@ public sealed class SettingsPageTests
             // Finish layout and hit testing for the previous frame before moving the pointer.
             window.UpdateLayout();
             AvaloniaHeadlessPlatform.ForceRenderTimerTick(1);
-            var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), window)!.Value;
-            window.MouseMove(point);
-            await RenderUntil(() => target.IsPointerOver);
+            // Switching motion on can replace the hit-test tree on the next frame.
+            // Recompute the target while waiting so a stale frame cannot lose the move.
+            await RenderUntil(() =>
+            {
+                if (target.IsPointerOver) return true;
+                var center = new Point(target.Bounds.Width / 2, target.Bounds.Height / 2);
+                window.MouseMove(target.TranslatePoint(center, window)!.Value);
+                return target.IsPointerOver;
+            });
         }
 
         var stillGear = gear.Source;

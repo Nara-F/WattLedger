@@ -17,7 +17,7 @@ The `theme` value is `System`, `Light`, or `Dark`. Missing, malformed, or unreco
 
 Avalonia installs Light/Dark theme dictionaries; XAML uses DynamicResource, while code-built controls share live brushes that are updated on actual theme changes. The custom chart discards cached labels/layout when its effective theme changes. WPF updates dynamic resources and notifies its view model and chart; it does not use WPF's experimental ThemeMode API.
 
-Chart resource keys: `ChartGridBrush`, `ChartZeroBrush`, `ChartLabelBrush`, `ChartPowerBrush`, `ChartBatteryBrush`, `ChartSelectionBrush`, `ChartHoverBrush`, `ChartAreaTopColor`, and `ChartAreaBottomColor`. The last two are Color values; the others are brushes. General resources include `WindowBackgroundBrush`, `CardBrush`, `CardAltBrush`, `BorderBrush`, `TextBrush`, `MutedBrush`, `GreenBrush`, `OrangeBrush`, `BlueBrush`, `RedBrush`, `ButtonBrush`, `ButtonHoverBrush`, `ButtonPressedBrush`, `SelectionBrush`, and `RowHoverBrush`.
+Chart resource keys: `ChartGridBrush`, `ChartZeroBrush`, `ChartLabelBrush`, `ChartPowerBrush`, `ChartExtremaBrush`, `ChartBatteryBrush`, `ChartSelectionBrush`, `ChartHoverBrush`, `ChartAreaTopColor`, and `ChartAreaBottomColor`. The last two are Color values; the others are brushes. General resources include `WindowBackgroundBrush`, `CardBrush`, `CardAltBrush`, `BorderBrush`, `TextBrush`, `MutedBrush`, `GreenBrush`, `OrangeBrush`, `BlueBrush`, `RedBrush`, `ButtonBrush`, `ButtonHoverBrush`, `ButtonPressedBrush`, `SelectionBrush`, and `RowHoverBrush`.
 
 ## Focused validation
 

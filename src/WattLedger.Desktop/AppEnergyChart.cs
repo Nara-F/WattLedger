@@ -2,7 +2,16 @@ namespace WattLedger.Desktop;
 
 /// <summary>One row per app or category, including those with no energy reading.</summary>
 public sealed record AppRow(string Name, string Details, string Cpu, double? CpuShare,
-    double? Wh, string Energy, string Color, string BatteryLabel, double? BatteryFraction);
+    double? Wh, string Energy, string Color, string BatteryLabel, double? BatteryFraction,
+    bool Partial, string? Tag)
+{
+    public string? Category { get; init; }
+    public bool Expanded { get; init; }
+    public bool Checked { get; init; }
+    public bool IsCategory => Category is not null;
+    public bool IsChild { get; init; }
+    public bool CanEditTag => Tag is not null;
+}
 
 internal sealed record AppBreakdown(IReadOnlyList<AppEnergySlice> Slices, IReadOnlyList<AppRow> Rows, string Total)
 {
@@ -43,7 +52,7 @@ internal static class AppEnergyChart
         return -1;
     }
 
-    public static AppBreakdown Build(IReadOnlyList<AppResourceRow> rows)
+    public static AppBreakdown Build(IReadOnlyList<AppResourceRow> rows, AppTags? tags = null)
     {
         // The ring and its legend use the same ordering. Preserve the CPU ranking
         // for ties and unmeasured apps, including days with no energy readings.
@@ -78,7 +87,9 @@ internal static class AppEnergyChart
                 details += " · " + AppText.Get("Remaining entries");
             entries.Add(new AppRow(row.Label, details, row.CpuLabel, row.CpuShare,
                 measured ? row.Wh : null, measured ? row.EnergyLabel : "—",
-                color, row.BatteryLabel, row.BatteryFraction));
+                color, row.BatteryLabel, row.BatteryFraction, measured && row.Partial,
+                row.Members is null ? tags?.Tag(row.Name) : null)
+            { Category = row.Members is null ? null : row.Name });
         }
         return new(slices, entries, hasRing ? AppResourceRow.FormatWh(total) : "—");
     }
@@ -92,5 +103,51 @@ internal static class AppEnergyChart
         var middle = (start + end) / 2;
         return $"M{Point(start, 71)} A71,71 0 0 1 {Point(middle, 71)} A71,71 0 0 1 {Point(end, 71)} " +
                $"L{Point(end, 53)} A53,53 0 0 0 {Point(middle, 53)} A53,53 0 0 0 {Point(start, 53)} Z";
+    }
+}
+
+internal sealed class AppBrowser
+{
+    private readonly HashSet<string> _expanded = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> Selected { get; } = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _collapsedMatches = new(StringComparer.OrdinalIgnoreCase);
+    private string _query = "";
+    public string Query
+    {
+        get => _query;
+        set { _query = value.Trim(); _collapsedMatches.Clear(); }
+    }
+    public string[] Visible { get; private set; } = [];
+
+    public void Toggle(string category)
+    {
+        var set = Query.Length == 0 ? _expanded : _collapsedMatches;
+        if (!set.Add(category)) set.Remove(category);
+    }
+
+    public IReadOnlyList<AppRow> Rows(DashboardSnapshot snapshot, AppBreakdown breakdown, AppTags tags, bool grouped)
+    {
+        var query = Query;
+        var apps = grouped ? AppEnergyChart.Build(snapshot.Apps, tags).Rows : breakdown.Rows;
+        Selected.IntersectWith(apps.Select(a => a.Name));
+        var matches = apps.Where(a => a.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+            a.Tag!.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Select(a => a with { Checked = Selected.Contains(a.Name) }).ToArray();
+        var rows = new List<AppRow>();
+        if (!grouped) rows.AddRange(matches);
+        else
+        {
+            var members = matches.ToLookup(a => tags.Category(a.Name), StringComparer.OrdinalIgnoreCase);
+            foreach (var group in breakdown.Rows)
+            {
+                var key = group.Category!;
+                if (!members.Contains(key)) continue;
+                var open = query.Length > 0 ? !_collapsedMatches.Contains(key) : _expanded.Contains(key);
+                rows.Add(group with { Expanded = open });
+                if (open) rows.AddRange(members[key].Select(a => a with { Color = "Transparent", IsChild = true }));
+            }
+        }
+        Visible = rows.Where(a => a.CanEditTag).Select(a => a.Name).ToArray();
+        return rows;
     }
 }

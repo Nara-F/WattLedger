@@ -188,6 +188,7 @@ internal sealed partial class MainWindow
         };
         var actions = SidebarButton("Actions", "More");
         var menu = CreateApplicationMenu();
+        actions.Name = "ActionsButton";
         actions.ContextMenu = menu;
         actions.Click += (_, _) => menu.Open(actions);
         var utilities = new StackPanel

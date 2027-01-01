@@ -58,7 +58,10 @@ internal static class ThemeResources
         "Noto Sans CJK SC, Microsoft YaHei UI, DejaVu Sans");
 
     private static readonly Dictionary<string, SolidColorBrush> Brushes = new();
-    internal static readonly LinearGradientBrush ChartAreaBrush = new()
+    internal static readonly LinearGradientBrush ChartAreaBrush = AreaGradient();
+    internal static readonly LinearGradientBrush ChargingAreaBrush = AreaGradient();
+
+    private static LinearGradientBrush AreaGradient() => new()
     {
         StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
         EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
@@ -89,8 +92,8 @@ internal static class ThemeResources
     internal static void Refresh(Application app)
     {
         foreach (var (key, brush) in Brushes) brush.Color = Resolve(key);
-        ChartAreaBrush.GradientStops[0].Color = Resolve("ChartAreaTopColor");
-        ChartAreaBrush.GradientStops[1].Color = Resolve("ChartAreaBottomColor");
+        ChargingAreaBrush.GradientStops[1].Color = ChartAreaBrush.GradientStops[0].Color = Resolve("ChartAreaTopColor");
+        ChargingAreaBrush.GradientStops[0].Color = ChartAreaBrush.GradientStops[1].Color = Resolve("ChartAreaBottomColor");
     }
 
     private static Color Resolve(string key)

@@ -10,6 +10,7 @@ internal sealed class ChartInteractionState
     private DateTimeOffset? _selectionAnchor;
     private double _followSeconds = DefaultFollowSeconds;
 
+    public ChartTimeline Timeline { get; private set; } = new([]);
     public bool IsFollowingLive { get; private set; } = true;
     public ChartSelectionStatistics? Selection { get; private set; }
     public ChartTimeRange? Viewport => _viewport;
@@ -24,6 +25,7 @@ internal sealed class ChartInteractionState
     /// <summary>Adjusts the viewport and selection after the (already normalized) sample set changed.</summary>
     public void OnSamplesChanged(IReadOnlyList<PowerPoint> samples)
     {
+        Timeline = new(samples);
         var extent = ChartSeries.Extent(samples);
         if (_viewport is { } prior && (prior.End < extent.Start || prior.Start > extent.End))
         {
@@ -44,12 +46,14 @@ internal sealed class ChartInteractionState
     {
         if (!double.IsFinite(seconds)) return;
         IsFollowingLive = false;
-        _viewport = VisibleRange(samples).Pan(seconds, ChartSeries.Extent(samples));
+        var range = VisibleRange(samples);
+        // Wheel and keyboard requests represent a fraction of the current view.
+        PanFrom(samples, range, seconds / range.Seconds * Timeline.Project(range).Seconds);
     }
 
     /// <summary>Pans from a remembered drag-origin range (mouse drag); keeps the follow-live mode.</summary>
     public void PanFrom(IReadOnlyList<PowerPoint> samples, ChartTimeRange dragRange, double seconds) =>
-        _viewport = dragRange.Pan(seconds, ChartSeries.Extent(samples));
+        _viewport = Timeline.Unproject(Timeline.Project(dragRange).Pan(seconds, Timeline.Project(ChartSeries.Extent(samples))));
 
     public void FollowLive(IReadOnlyList<PowerPoint> samples)
     {
@@ -69,7 +73,8 @@ internal sealed class ChartInteractionState
     public void ZoomAt(IReadOnlyList<PowerPoint> samples, double factor, double anchor)
     {
         IsFollowingLive = false;
-        _viewport = VisibleRange(samples).Zoom(factor, anchor, ChartSeries.Extent(samples));
+        var display = Timeline.Project(VisibleRange(samples));
+        _viewport = Timeline.Unproject(display.Zoom(factor, anchor, Timeline.Project(ChartSeries.Extent(samples))));
     }
 
     public void ZoomToSelection(IReadOnlyList<PowerPoint> samples)
@@ -87,10 +92,12 @@ internal sealed class ChartInteractionState
         else ClearSelection();
     }
 
-    /// <summary>Extends an anchored selection to a sample timestamp; returns false when no anchor exists.</summary>
+    /// <summary>Extends an anchored selection to a sample timestamp; returns true only when the interval changes.</summary>
     public bool ExtendSelection(IReadOnlyList<PowerPoint> samples, DateTimeOffset time)
     {
         if (_selectionAnchor is not { } anchor) return false;
+        if (Selection is { } current && current.Start == (anchor <= time ? anchor : time) &&
+            current.End == (anchor <= time ? time : anchor)) return false;
         Selection = ChartSeries.Summarize(samples, anchor, time);
         return true;
     }

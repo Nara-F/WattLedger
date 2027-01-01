@@ -48,6 +48,22 @@ internal sealed partial class MainWindow : Window
     };
     private readonly StackPanel _ledgerRows = new();
     private IReadOnlyList<LedgerEntry>? _entries;
+    private readonly AppTags _tags;
+    private readonly AppBrowser _browser = new();
+    private readonly Button _batch = ActionButton("", null);
+    private readonly Button _selectVisible = ActionButton("Select visible", null);
+    private readonly Button _uncheck = ActionButton("Clear checks", null);
+    private string[]? _batchNames;
+    private readonly TextBlock _batchSummary = new()
+    {
+        VerticalAlignment = VerticalAlignment.Center,
+        FontWeight = FontWeight.SemiBold,
+        TextTrimming = TextTrimming.CharacterEllipsis
+    };
+    private readonly ComboBox _tagApp = new() { Name = "TagApp", HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly TextBox _tagName = new() { Name = "TagName", MaxLength = 48 };
+    private readonly TextBlock _tagError = DetailText("");
+    private readonly Border _tagEditor = new() { Name = "TagEditor", IsVisible = false };
     private readonly CheckBox _groupApps = new() { Name = "GroupApps" };
     private readonly TextBlock _energyTotal = ValueText("", 15, "TextBrush");
     private readonly TextBlock _sliceName = new()
@@ -76,7 +92,7 @@ internal sealed partial class MainWindow : Window
     private readonly Grid _energyChart = new() { Margin = new Thickness(0, 12, 26, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly Grid _appsHeader = new();
     private readonly ScrollViewer _appsScroll = new();
-    private const string AppColumns = "*,92,100";
+    private const string AppColumns = "*,110,108";
     private readonly StackPanel _appsRows = new() { Name = "AppRows" };
     private readonly PowerChart _chart = new();
     private ComboBox? _chartModeSelector;
@@ -87,6 +103,11 @@ internal sealed partial class MainWindow : Window
     private MenuItem? _laterMenuItem;
     private readonly TextBlock _chartNavigationHint = DetailText("Pan mode: drag left/right to explore today's data.");
     private readonly TextBlock _chartRange = DetailText("Waiting for samples");
+    private readonly StackPanel _rangeEditor = new() { Name = "RangeEditor", IsVisible = false, Spacing = 6 };
+    private readonly StackPanel _chartFooter = new();
+    private readonly TextBlock _selectionContext = DetailText("");
+    private readonly Button _fitSelection;
+    private readonly StackPanel _selectionActions = new() { Orientation = Orientation.Horizontal, IsVisible = false };
     private readonly TextBlock _selectionSummary = DetailText("");
     private readonly Border _selectionResults = new() { Name = "SelectionResults", IsVisible = false };
     private readonly TextBlock _duration = ValueText("", 17, "TextBrush");
@@ -137,6 +158,7 @@ internal sealed partial class MainWindow : Window
         RecordingPreference? recordingPreference = null,
         UpdateCheck? updates = null)
     {
+        _fitSelection = ActionButton("Fit selection", _chart.ZoomToSelection);
         _updates = updates ?? new UpdateCheck();
         _service = service;
         _dataLoader = new DashboardDataLoader(service);
@@ -145,6 +167,7 @@ internal sealed partial class MainWindow : Window
         _trayHostDetector = trayHostDetector ?? new TrayHostDetector();
         _shutdown = shutdown;
         _recording = recordingPreference ?? new RecordingPreference();
+        _tags = new AppTags(_recording.FilePath);
         _closePreference = new ClosePreference(_recording.FilePath);
         _closeAction = _closePreference.Load();
         _recordApps.IsChecked = _recording.Load();
@@ -163,6 +186,7 @@ internal sealed partial class MainWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Icon = LedgerIcon.CreateWindowIcon();
         Content = CreateContent();
+        _ = _updates.CheckOnStartupAsync(_recording.LoadUpdateChecks());
         if (Application.Current is App) _ = ConfigureMotionAsync();
         _trayIcon = CreateTrayIcon();
         UpdateTrayTooltip(null);
@@ -180,7 +204,7 @@ internal sealed partial class MainWindow : Window
         if (Application.Current is App app) app.ThemeChanged += OnThemeChanged;
         _chart.SelectionChanged += (_, _) =>
         {
-            ClearValidation();
+            if (_rangeEditor.IsVisible && (_chart.IsFocused || _chart.Selection is null)) CloseRangeEditor();
             UpdateSelectionSummary();
         };
         _chart.ViewChanged += (_, _) => UpdateChartRange();
@@ -305,62 +329,16 @@ internal sealed partial class MainWindow : Window
         actions.Width = 36;
         actions.Padding = new Thickness(0);
         tools.Children.Add(actions);
-        var selection = new WrapPanel
-        {
-            Children =
-            {
-                TimeField("From", "Selection start time", _selectionStart),
-                TimeField("To", "Selection end time", _selectionEnd),
-                ActionButton("Calculate", SelectEnteredRange)
-            }
-        };
         _chart.Bind(ToolTip.TipProperty, Localized("Horizontal scroll: pan · Vertical / Ctrl+wheel: zoom · Shift/middle drag: pan · Double-click / Home: fit today · End: follow live"));
         _selectionSummary.Bind(ToolTip.TipProperty, Localized("Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration."));
         Avalonia.Automation.AutomationProperties.SetLiveSetting(_selectionValidation, Avalonia.Automation.AutomationLiveSetting.Polite);
         _selectionSummary.Name = "SelectionSummary";
-        _selectionSummary.IsVisible = false;
+        _selectionSummary.TextAlignment = TextAlignment.Center;
         Grid.SetColumn(tools, 1);
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { legend, tools } };
-        _chartRange.HorizontalAlignment = HorizontalAlignment.Right;
-        _chartRange.VerticalAlignment = VerticalAlignment.Top;
-        _chartRange.Margin = new Thickness(0, 8, 40, 0);
-        _chartRange.FontWeight = FontWeight.Normal;
-        var disclosure = new Expander
-        {
-            Name = "SelectionAnalysis",
-            Header = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Spacing = 8,
-                Children =
-                {
-                    new Avalonia.Controls.Shapes.Path
-                    {
-                        Width = 18, Height = 18, Stretch = Stretch.Uniform,
-                        Data = Geometry.Parse(DesktopGlyphs.Range), Stroke = Brush("BlueBrush"),
-                        StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round
-                    },
-                    ChoiceText("Selection analysis")
-                }
-            },
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = new StackPanel { Spacing = 10, Children = { selection, _selectionValidation, _selectionSummary } }
-        };
-        disclosure.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Selection analysis"));
-        disclosure.Classes.Add("analysis");
-        _chartRange.IsHitTestVisible = false;
-        var footer = new StackPanel
-        {
-            Spacing = 8,
-            Children =
-            {
-                CreateSelectionResults(),
-                new Grid { Children = { disclosure, _chartRange } }
-            }
-        };
-        _chart.MinHeight = 218;
-        _chart.Margin = new Thickness(0, 14, 0, 10);
+        var footer = CreateChartFooter();
+        _chart.MinHeight = 154;
+        _chart.Margin = new Thickness(0, 10, 0, 0);
         Grid.SetRow(_chart, 1);
         Grid.SetRow(footer, 2);
         UpdateChartRange();
@@ -371,28 +349,41 @@ internal sealed partial class MainWindow : Window
         });
     }
 
-    private Control CreateSelectionResults()
+    private Control CreateChartFooter()
     {
-        static Control Reading(int column, string label, TextBlock value)
+        var edit = ActionButton("", ToggleRangeEditor);
+        edit.Name = "EditRange";
+        edit.Classes.Add("chart");
+        edit.Padding = new Thickness(6, 0);
+        edit.Bind(ToolTip.TipProperty, Localized("Edit time range"));
+        edit.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Edit time range"));
+        _chartRange.VerticalAlignment = VerticalAlignment.Center;
+        _chartRange.FontWeight = FontWeight.SemiBold;
+        _chartRange.Foreground = Brush("TextBrush");
+        edit.Content = new StackPanel
         {
-            value.HorizontalAlignment = HorizontalAlignment.Center;
-            var caption = DetailText(label);
-            caption.HorizontalAlignment = HorizontalAlignment.Center;
-            var item = new StackPanel
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children =
             {
-                Spacing = 3,
-                VerticalAlignment = VerticalAlignment.Center,
-                Children = { caption, new Viewbox { Height = 24, StretchDirection = StretchDirection.DownOnly, Child = value } }
-            };
-            Grid.SetColumn(item, column);
-            return item;
-        }
+                new Avalonia.Controls.Shapes.Path
+                {
+                    Width = 16, Height = 16, Stretch = Stretch.Uniform,
+                    Data = Geometry.Parse(DesktopGlyphs.Range), Stroke = Brush("BlueBrush"),
+                    StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round
+                },
+                _chartRange
+            }
+        };
+
+        _fitSelection.Classes.Add("chart");
+        _fitSelection.Foreground = Brush("BlueBrush");
         var clear = ActionButton("", ClearSelection);
         clear.Bind(ToolTip.TipProperty, Localized("Clear selection"));
         clear.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Clear selection"));
         clear.Classes.Add("chart");
         clear.Width = 32;
-        clear.Padding = new Thickness(0);
+        clear.Padding = clear.Margin = new Thickness(0);
         clear.Content = new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse(DesktopGlyphs.Quit),
@@ -403,20 +394,101 @@ internal sealed partial class MainWindow : Window
             StrokeThickness = 1.6,
             StrokeLineCap = PenLineCap.Round
         };
-        Grid.SetColumn(clear, 4);
-        _selectionResults.Background = Brush("CardAltBrush");
-        _selectionResults.CornerRadius = new CornerRadius(12);
-        _selectionResults.Padding = new Thickness(8, 12);
-        _selectionResults.Child = new Grid
+        _selectionActions.Children.Add(_fitSelection);
+        _selectionActions.Children.Add(clear);
+        _selectionContext.Name = "SelectionContext";
+        _selectionContext.FontSize = 12;
+        _selectionContext.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(_selectionContext, 1);
+        Grid.SetColumn(_selectionActions, 2);
+        _chartFooter.Children.Add(new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,Auto"),
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            Children = { edit, _selectionContext, _selectionActions }
+        });
+        _rangeEditor.Children.Add(new WrapPanel
+        {
             Children =
             {
-                Reading(0, "Duration", _duration), Reading(1, "Net energy", _net),
-                Reading(2, "Average power", _average), Reading(3, "Coverage", _coverage), clear
+                TimeField("From", "Selection start time", _selectionStart),
+                TimeField("To", "Selection end time", _selectionEnd),
+                ActionButton("Calculate", SelectEnteredRange),
+                ActionButton("Cancel", () => { CloseRangeEditor(); edit.Focus(); })
+            }
+        });
+        _rangeEditor.Children.Add(_selectionValidation);
+        _rangeEditor.KeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            CloseRangeEditor();
+            edit.Focus();
+            e.Handled = true;
+        };
+        var panel = new Border { Classes = { "disclosure" }, Child = _rangeEditor };
+        panel.Bind(IsVisibleProperty, _rangeEditor.GetObservable(IsVisibleProperty));
+        _chartFooter.Children.Add(panel);
+        _chartFooter.Children.Add(CreateSelectionResults());
+        return _chartFooter;
+    }
+
+    private Control CreateSelectionResults()
+    {
+        static Control Reading(int column, string label, TextBlock value)
+        {
+            var caption = DetailText(label);
+            caption.HorizontalAlignment = HorizontalAlignment.Center;
+            var item = new Border
+            {
+                BorderBrush = Brush("BorderBrush"),
+                BorderThickness = new Thickness(column == 0 ? 0 : 1, 0, 0, 0),
+                Child = new StackPanel
+                {
+                    Spacing = 3,
+                    Children = { caption, new Viewbox { Height = 24, StretchDirection = StretchDirection.DownOnly, Child = value } }
+                }
+            };
+            Grid.SetColumn(item, column);
+            return item;
+        }
+        _selectionResults.Background = Brush("CardAltBrush");
+        _selectionResults.CornerRadius = new CornerRadius(12);
+        _selectionResults.Margin = new Thickness(0, 6, 0, 0);
+        _selectionResults.Padding = new Thickness(8, 10);
+        _selectionResults.Child = new StackPanel
+        {
+            Spacing = 8,
+            Children =
+            {
+                new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("*,*,*,*"),
+                    Children =
+                    {
+                        Reading(0, "Duration", _duration), Reading(1, "Net energy", _net),
+                        Reading(2, "Average power", _average), Reading(3, "Coverage", _coverage)
+                    }
+                },
+                _selectionSummary
             }
         };
         return _selectionResults;
+    }
+
+    private void ToggleRangeEditor()
+    {
+        if (_rangeEditor.IsVisible) { CloseRangeEditor(); return; }
+        var range = _chart.VisibleRange;
+        _selectionStart.Text = (_chart.Selection?.Start ?? range.Start).ToLocalTime().ToString("HH:mm:ss");
+        _selectionEnd.Text = (_chart.Selection?.End ?? range.End).ToLocalTime().ToString("HH:mm:ss");
+        _rangeEditor.IsVisible = true;
+        _selectionStart.Focus();
+        _selectionStart.SelectAll();
+    }
+
+    private void CloseRangeEditor()
+    {
+        _rangeEditor.IsVisible = false;
+        ClearValidation();
     }
 
     private StackPanel TimeField(string label, string name, TextBox field)
@@ -451,7 +523,6 @@ internal sealed partial class MainWindow : Window
 
     private void ClearSelection()
     {
-        // An explicit clear also cancels a pending edit in a focused time field.
         _selectionStart.Text = _selectionEnd.Text = "";
         _chart.ClearSelection();
         _chart.Focus();
@@ -471,7 +542,7 @@ internal sealed partial class MainWindow : Window
         var fullRange = !_chart.CanPanEarlier && !_chart.CanPanLater;
         var boundary = fullRange ? AppText.Get("All today's data fits; zoom in to pan") :
             !_chart.CanPanEarlier ? AppText.Get("At the earliest recorded data") : !_chart.CanPanLater ? AppText.Get("At the latest recorded data") : AppText.Get("Earlier and later data available");
-        _chartRange.IsVisible = hasSamples;
+        _chartFooter.IsVisible = hasSamples;
         _chartRange.Text = OverviewReadings.Range(range, _chart.Samples.Count, _chart.Selection);
         _chartNavigationHint.Text = _chart.InteractionMode == ChartInteractionMode.Pan
             ? AppText.Get("Pan mode: drag left/right to move through today's recorded data. Choose Select to measure a range.")
@@ -493,27 +564,22 @@ internal sealed partial class MainWindow : Window
     {
         var stats = _chart.Selection;
         _chartRange.Text = OverviewReadings.Range(_chart.VisibleRange, _chart.Samples.Count, stats);
-        _selectionResults.IsVisible = _selectionSummary.IsVisible = stats is not null;
+        _selectionActions.IsVisible = stats is not null;
+        _selectionResults.IsVisible = _fitSelection.IsVisible = stats is { DurationSeconds: > 0 };
         if (stats is null)
         {
-            if (!_selectionStart.IsFocused && !_selectionEnd.IsFocused)
-                _selectionStart.Text = _selectionEnd.Text = "";
-            _selectionSummary.Text = "";
+            _selectionContext.Text = "";
             return;
         }
-        if (!_selectionStart.IsFocused && !_selectionEnd.IsFocused)
-        {
-            _selectionStart.Text = stats.Start.ToLocalTime().ToString("HH:mm:ss");
-            _selectionEnd.Text = stats.End.ToLocalTime().ToString("HH:mm:ss");
-        }
         var readings = SelectionReadings.From(stats);
+        _selectionContext.Text = readings.Context;
+        if (stats.Point is not null) return;
         _duration.Text = readings.Duration;
         _net.Text = readings.Net;
         _average.Text = readings.Average;
         _coverage.Text = readings.Coverage;
         _coverage.Foreground = Brush(stats.Coverage < 1 ? "OrangeBrush" : "TextBrush");
         _selectionSummary.Text = readings.Details;
-        ToolTip.SetTip(_selectionResults, readings.Details);
     }
 
     private void SelectEnteredRange()
@@ -539,7 +605,9 @@ internal sealed partial class MainWindow : Window
             _selectionValidation.IsVisible = true;
             return;
         }
+        CloseRangeEditor();
         _chart.SelectRange(from, to);
+        _chart.Focus();
     }
 
     private static Control LegendItem(string label, string color, bool dashed = false)
@@ -575,7 +643,11 @@ internal sealed partial class MainWindow : Window
             _appsScroll.Offset = default;
             if (_lastSnapshot is not null) RefreshApps(_lastSnapshot);
         };
-        Grid.SetColumn(_groupApps, 1);
+        var edit = ActionButton("Edit tags", () => OpenTagEditor(null));
+        edit.Name = "EditTags";
+        edit.Bind(IsVisibleProperty, new Binding(nameof(IsVisible)) { Source = _groupApps });
+        Grid.SetColumn(edit, 1);
+        Grid.SetColumn(_groupApps, 2);
         var title = ValueText("Estimated energy today", 16, "TextBrush");
         title.VerticalAlignment = VerticalAlignment.Center;
         _appsTitle.Children.Add(Aniterial.Icon("mi_pie_chart", 24));
@@ -583,8 +655,8 @@ internal sealed partial class MainWindow : Window
         _appsTitle.VerticalAlignment = VerticalAlignment.Center;
         var header = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            Children = { _appsTitle, _groupApps }
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"),
+            Children = { _appsTitle, edit, _groupApps }
         };
         _energyTotal.Name = "EnergyTotal";
         _sliceShare.HorizontalAlignment = HorizontalAlignment.Center;
@@ -607,7 +679,9 @@ internal sealed partial class MainWindow : Window
         _energyPie.PointerExited += (_, _) => HighlightSlice(null);
         _energyChart.Children.Add(new Viewbox { Child = ring });
         _energyChart.Width = 240;
-        _appData.SizeChanged += (_, e) => _energyChart.Width = AppEnergyChart.Diameter(e.NewSize.Width, 392);
+        _appData.SizeChanged += (_, e) => _energyChart.Width = AppEnergyChart.Diameter(e.NewSize.Width, 422);
+        // App cells already include eight pixels of trailing padding.
+        ReserveScrollGutter(_appsHeader, _appsRows, 8);
         _appsScroll.Content = _appsRows;
         Grid.SetRow(_appsScroll, 1);
         var list = new Grid
@@ -621,16 +695,152 @@ internal sealed partial class MainWindow : Window
         _appData.Children.Add(_energyChart);
         _appData.Children.Add(list);
         _appData.Classes.Add("appData");
-        Grid.SetRow(_appData, 1);
-        Grid.SetRow(_appsEmpty, 1);
+        var search = new TextBox { Name = "AppSearch", Classes = { "tag" } };
+        search.Bind(TextBox.PlaceholderTextProperty, Localized("Search apps or tags"));
+        search.TextChanging += (_, _) =>
+        {
+            _browser.Query = search.Text ?? "";
+            _appsScroll.Offset = default;
+            RefreshAppList();
+        };
+        _selectVisible.Name = "SelectVisible";
+        _selectVisible.Click += (_, _) => { _browser.Selected.UnionWith(_browser.Visible); RefreshAppList(); };
+        _uncheck.Click += (_, _) => { _browser.Selected.Clear(); RefreshAppList(); };
+        _batch.Name = "BatchTags";
+        _batch.Click += (_, _) => OpenTagEditor(null, true);
+        var filters = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto"),
+            Children = { search, _selectVisible, _uncheck, _batch }
+        };
+        search.Margin = new Thickness(0, 0, 8, 0);
+        for (var i = 1; i < filters.Children.Count; i++) Grid.SetColumn(filters.Children[i], i);
+        filters.Bind(IsVisibleProperty, new Binding(nameof(IsVisible)) { Source = _groupApps });
+        Grid.SetRow(filters, 1);
+        CreateTagEditor();
+        Grid.SetRow(_tagEditor, 2);
+        Grid.SetRow(_appData, 3);
+        Grid.SetRow(_appsEmpty, 3);
         var panel = PanelBorder(new Grid
         {
-            RowDefinitions = new RowDefinitions("Auto,*"),
-            RowSpacing = 20,
-            Children = { header, _appData, _appsEmpty }
+            RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*"),
+            RowSpacing = 10,
+            Children = { header, filters, _tagEditor, _appData, _appsEmpty }
         });
         panel.VerticalAlignment = VerticalAlignment.Top;
         return panel;
+    }
+
+    private void CreateTagEditor()
+    {
+        _tagApp.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Application"));
+        _tagName.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("App tag"));
+        _tagName.Bind(TextBox.PlaceholderTextProperty, Localized("App tag"));
+        _tagName.Classes.Add("tag");
+        _tagApp.SelectionChanged += (_, _) =>
+        {
+            if (_tagApp.SelectedItem is string name) _tagName.Text = _tags.Tag(name);
+            _tagError.IsVisible = false;
+        };
+        var choose = ActionButton("", null);
+        choose.Name = "ChooseTag";
+        choose.Content = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse("M1,1 L5,5 L9,1"),
+            Stroke = Brush("MutedBrush"),
+            StrokeThickness = 1.6,
+            StrokeLineCap = PenLineCap.Round,
+            StrokeJoin = PenLineJoin.Round
+        };
+        choose.Bind(ToolTip.TipProperty, Localized("Choose tag"));
+        choose.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Choose tag"));
+        choose.Click += (_, _) =>
+        {
+            var menu = new ContextMenu();
+            foreach (var label in _tags.Choices)
+            {
+                var item = new MenuItem { Header = label };
+                item.Click += (_, _) => _tagName.Text = label;
+                menu.Items.Add(item);
+            }
+            choose.ContextMenu = menu;
+            menu.Open(choose);
+        };
+        var save = ActionButton("Save", () => SaveTag(false));
+        save.Name = "SaveTag";
+        var reset = ActionButton("Reset to automatic", () => SaveTag(true));
+        reset.Name = "ResetTag";
+        var cancel = ActionButton("Cancel", () => _tagEditor.IsVisible = false);
+        var fields = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,Auto,Auto,Auto,Auto"),
+            ColumnSpacing = 6,
+            Children = { _tagApp, _tagName, choose, save, reset, cancel }
+        };
+        for (var i = 0; i < fields.Children.Count; i++)
+        {
+            Grid.SetColumn(fields.Children[i], i);
+            fields.Children[i].Margin = new Thickness(0);
+        }
+        _tagError.Foreground = Brush("RedBrush");
+        _tagError.IsVisible = false;
+        fields.Children.Add(_batchSummary);
+        _tagEditor.Classes.Add("disclosure");
+        _tagEditor.Child = new StackPanel { Spacing = 6, Children = { fields, _tagError } };
+        _tagEditor.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) _tagEditor.IsVisible = false;
+            else if (e.Key == Key.Enter && _tagName.IsFocused) SaveTag(false);
+            else return;
+            e.Handled = true;
+        };
+    }
+
+    private void RefreshAppList()
+    {
+        if (_lastSnapshot is not null) RefreshApps(_lastSnapshot);
+    }
+
+    private void UpdateBatch()
+    {
+        _batch.IsVisible = _uncheck.IsVisible = _browser.Selected.Count > 0;
+        _batch.Content = AppText.Format("Edit {0} tags", _browser.Selected.Count);
+        _selectVisible.IsEnabled = _browser.Visible.Length > 0;
+        if (_batchNames is not null && !_browser.Selected.SetEquals(_batchNames)) _tagEditor.IsVisible = false;
+    }
+
+    private void OpenTagEditor(string? name, bool batch = false)
+    {
+        if (_lastSnapshot is not { Apps.Count: > 0 } snapshot) return;
+        var names = snapshot.Apps.Select(a => a.Name).Order(StringComparer.OrdinalIgnoreCase).ToArray();
+        _batchNames = batch ? _browser.Selected.ToArray() : null;
+        _tagApp.IsVisible = !batch;
+        _batchSummary.IsVisible = batch;
+        _batchSummary.Text = batch ? AppText.Format("Selected apps: {0}", _browser.Selected.Count) : null;
+        _tagApp.ItemsSource = names;
+        var selected = name ?? names[0];
+        _tagApp.SelectedItem = selected;
+        _tagName.Text = batch ? "" : _tags.Tag(selected);
+        _tagError.IsVisible = false;
+        _tagEditor.IsVisible = true;
+        if (!batch && name is null) _tagApp.Focus();
+        else { _tagName.Focus(); _tagName.SelectAll(); }
+    }
+
+    private void SaveTag(bool reset)
+    {
+        if (_tagApp.SelectedItem is not string name || _lastSnapshot is null) return;
+        var error = _tags.SaveMany(_batchNames ?? [name], reset ? null : _tagName.Text ?? "");
+        if (error is not null)
+        {
+            _tagError.Text = error;
+            _tagError.IsVisible = true;
+            return;
+        }
+        _tagEditor.IsVisible = false;
+        if (_batchNames is not null) _browser.Selected.Clear();
+        _batchNames = null;
+        RefreshApps(_lastSnapshot);
     }
 
     private void UpdateAppsHeader(bool cpuOnly)
@@ -651,16 +861,20 @@ internal sealed partial class MainWindow : Window
 
     private ContextMenu CreateApplicationMenu() => new()
     {
+        Placement = PlacementMode.RightEdgeAlignedBottom,
+        HorizontalOffset = 8,
+        MinWidth = 204,
         ItemsSource = new Control[]
         {
-            ActionMenuItem("Export CSV", () => ExportAsync("csv")),
-            ActionMenuItem("Export Markdown", () => ExportAsync("md")),
-            ActionMenuItem("Export JSON", () => ExportAsync("json")),
+            ActionMenuItem("Export CSV", () => ExportAsync("csv"), "M5,1 H12 L16,5 V17 H2 V1 Z M5,8 H13 M5,11 H13 M9,8 V14"),
+            ActionMenuItem("Export Markdown", () => ExportAsync("md"), "M2,1 H12 L16,5 V17 H2 Z M5,8 H13 M5,11 H13 M5,14 H10"),
+            ActionMenuItem("Export JSON", () => ExportAsync("json"), "M6,2 Q4,2 4,5 V7 L2,9 L4,11 V13 Q4,16 6,16 M12,2 Q14,2 14,5 V7 L16,9 L14,11 V13 Q14,16 12,16"),
             new Separator(),
-            ActionMenuItem("Settings", () => ShowSettings(true)),
-            ActionMenuItem("Open data folder", OpenDataFolder),
-            ActionMenuItem("Hide to tray", () => Post(RequestTray)),
-            ActionMenuItem("Quit", () => Post(Quit))
+            ActionMenuItem("Settings", () => ShowSettings(true), "M2,5 H5 M9,5 H16 M2,13 H9 M13,13 H16 M5,5 A2,2 0 1 0 9,5 A2,2 0 1 0 5,5 M9,13 A2,2 0 1 0 13,13 A2,2 0 1 0 9,13"),
+            ActionMenuItem("Open data folder", OpenDataFolder, "M1,4 H7 L9,6 H17 V15 H1 Z M1,8 H17"),
+            ActionMenuItem("Hide to tray", () => Post(RequestTray), "M9,1 V11 M5,7 L9,11 L13,7 M2,12 V16 H16 V12"),
+            new Separator(),
+            ActionMenuItem("Quit", () => Post(Quit), "M9,1 V9 M5,4 A7,7 0 1 0 13,4")
         }
     };
 
@@ -728,9 +942,20 @@ internal sealed partial class MainWindow : Window
         VerticalAlignment = VerticalAlignment.Center
     };
 
-    private static MenuItem ActionMenuItem(string text, Action action)
+    private static MenuItem ActionMenuItem(string text, Action action, string? icon = null)
     {
         var item = new MenuItem { [!MenuItem.HeaderProperty] = Localized(text) };
+        if (icon is not null)
+            item.Icon = new Avalonia.Controls.Shapes.Path
+            {
+                Width = 18,
+                Height = 18,
+                Data = Geometry.Parse(icon),
+                Stroke = Brush("MutedBrush"),
+                StrokeThickness = 1.5,
+                StrokeLineCap = PenLineCap.Round,
+                StrokeJoin = PenLineJoin.Round
+            };
         item.Click += (_, _) => action();
         return item;
     }
@@ -1115,18 +1340,21 @@ internal sealed partial class MainWindow : Window
         if (!_applications.IsVisible) return;
         _appsRows.Children.Clear();
         _appsEmpty.Children.Clear();
-        var rows = _groupApps.IsChecked == true ? snapshot.Categories : snapshot.Apps;
+        var rows = _groupApps.IsChecked == true ? snapshot.CategoryRows(_tags) : snapshot.Apps;
+        if (rows.Count == 0) _tagEditor.IsVisible = false;
         _appsEmpty.IsVisible = rows.Count == 0;
         _groupApps.IsVisible = _appData.IsVisible = rows.Count > 0;
         _appData.Classes.Set("grouped", _groupApps.IsChecked == true);
         ToolTip.SetTip(_appsTitle, snapshot.EnergyNote);
         Avalonia.Automation.AutomationProperties.SetHelpText(_appsTitle, snapshot.EnergyNote);
-        var breakdown = AppEnergyChart.Build(rows);
+        var breakdown = AppEnergyChart.Build(rows, _tags);
         RefreshEnergyChart(breakdown);
         var cpuOnly = breakdown.CpuOnly;
         UpdateAppsHeader(cpuOnly);
-        foreach (var app in breakdown.Rows)
-            _appsRows.Children.Add(AppsRow(app, cpuOnly));
+        var visible = _browser.Rows(snapshot, breakdown, _tags, _groupApps.IsChecked == true);
+        UpdateBatch();
+        foreach (var app in visible) _appsRows.Children.Add(AppsRow(app, cpuOnly));
+        if (visible.Count == 0 && rows.Count > 0) _appsRows.Children.Add(DetailText("No matching apps"));
 
         if (snapshot.Apps.Count == 0)
         {
@@ -1184,12 +1412,13 @@ internal sealed partial class MainWindow : Window
             _energyPie.Children[i].Opacity = index < 0 || index == i ? 1 : .36;
     }
 
-    private static Control AppsRow(AppRow app, bool cpuOnly)
+    private Control AppsRow(AppRow app, bool cpuOnly)
     {
         var grid = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions(cpuOnly ? "*,180" : AppColumns),
-            Margin = new Thickness(0, 15, 0, 15)
+            Margin = new Thickness(0, 8, 0, 8),
+            MinHeight = 36
         };
         var title = new TextBlock
         {
@@ -1199,15 +1428,85 @@ internal sealed partial class MainWindow : Window
             TextTrimming = TextTrimming.CharacterEllipsis,
             Foreground = Brush("TextBrush")
         };
-        title.Margin = new Thickness(cpuOnly ? 0 : 20, 0, 8, 0);
-        title.VerticalAlignment = VerticalAlignment.Center;
-        grid.Children.Add(title);
+        var name = new StackPanel
+        {
+            Margin = new Thickness(cpuOnly ? 0 : 20, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { title }
+        };
+        if (app.Tag is { } tag)
+        {
+            var button = new Button
+            {
+                Classes = { "tagChip" },
+                Padding = new Thickness(7, 0),
+                MinHeight = 20,
+                Margin = new Thickness(0, 3, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                Content = new TextBlock
+                {
+                    Text = "# " + tag,
+                    FontSize = 12,
+                    Foreground = Brush("BlueBrush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis
+                }
+            };
+            button.Click += (_, _) => OpenTagEditor(app.Name);
+            ToolTip.SetTip(button, AppText.Get("Edit tags") + " · " + tag);
+            Avalonia.Automation.AutomationProperties.SetName(button, $"{app.Name} · {AppText.Get("Edit tags")} · {tag}");
+            name.Children.Add(button);
+        }
+        if (app.IsCategory)
+        {
+            var arrow = new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse(app.Expanded ? "M1 2 L5 6 L9 2" : "M3 1 L7 5 L3 9"),
+                Stroke = Brush(app.Expanded ? "BlueBrush" : "MutedBrush"),
+                StrokeThickness = 1.6,
+                StrokeLineCap = PenLineCap.Round,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            name.Margin = new Thickness(6, 0, 4, 0);
+            Grid.SetColumn(name, 1);
+            var toggle = new Button
+            {
+                Classes = { "category" },
+                Padding = new Thickness(cpuOnly ? 8 : 26, 0, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Content = new Grid { ColumnDefinitions = new ColumnDefinitions("12,*"), Children = { arrow, name } }
+            };
+            toggle.Click += (_, _) => { _browser.Toggle(app.Category!); RefreshAppList(); };
+            grid.Children.Add(toggle);
+        }
+        else
+        {
+            var check = new CheckBox { IsChecked = app.Checked, VerticalAlignment = VerticalAlignment.Center };
+            Avalonia.Automation.AutomationProperties.SetName(check, app.Name);
+            check.IsCheckedChanged += (_, _) =>
+            {
+                if (check.IsChecked == true) _browser.Selected.Add(app.Name);
+                else _browser.Selected.Remove(app.Name);
+                UpdateBatch();
+            };
+            var identity = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*"),
+                Margin = new Thickness(app.IsChild ? 32 : cpuOnly ? 0 : 18, 0, 0, 0),
+                Children = { check, name }
+            };
+            name.Margin = new Thickness(4, 0, 6, 0);
+            Grid.SetColumn(name, 1);
+            grid.Children.Add(identity);
+        }
         if (!cpuOnly)
         {
             grid.Children.Add(new Border
             {
                 Width = 10,
                 Height = 10,
+                Margin = new Thickness(app.IsCategory ? 8 : 0, 0, 0, 0),
+                IsHitTestVisible = false,
                 CornerRadius = new CornerRadius(5),
                 HorizontalAlignment = HorizontalAlignment.Left,
                 VerticalAlignment = VerticalAlignment.Center,
@@ -1225,21 +1524,30 @@ internal sealed partial class MainWindow : Window
                 TextAlignment = TextAlignment.Right,
                 Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.Wrap,
+                TextWrapping = TextWrapping.NoWrap,
                 Foreground = Brush(i == 1 ? "MutedBrush" : "TextBrush"),
                 FontWeight = i == 0 ? FontWeight.SemiBold : FontWeight.Normal
             };
-            Grid.SetColumn(text, i + 1);
-            grid.Children.Add(text);
+            Control field = text;
+            if (!cpuOnly && i == 0 && app.Partial)
+            {
+                var partial = DetailText("Partial data");
+                partial.TextWrapping = TextWrapping.NoWrap;
+                partial.FontSize = 12;
+                partial.Foreground = Brush("OrangeBrush");
+                partial.TextAlignment = TextAlignment.Right;
+                partial.Margin = text.Margin;
+                field = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2, Children = { text, partial } };
+            }
+            Grid.SetColumn(field, i + 1);
+            grid.Children.Add(field);
         }
         ToolTip.SetTip(grid, app.Details);
         Avalonia.Automation.AutomationProperties.SetHelpText(title, app.Details);
-        return new Border
-        {
-            BorderBrush = Brush("BorderBrush"),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Child = grid
-        };
+        var row = new Border { Child = grid, Classes = { "appRow" } };
+        if (app.IsChild) row.Classes.Add("nested");
+        if (app.Expanded) row.Classes.Add("expanded");
+        return row;
     }
 
     private async void ExportAsync(string format)

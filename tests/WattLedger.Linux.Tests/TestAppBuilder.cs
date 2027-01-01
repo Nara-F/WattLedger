@@ -25,5 +25,5 @@ public sealed class TestAppBuilder : Application
         AppBuilder.Configure<TestAppBuilder>()
             .UseSkia()
             .UseHarfBuzz()
-            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+            .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false, OverlayPopups = Environment.GetEnvironmentVariable("WATTLEDGER_SETTINGS_SCREENSHOT_DIR") is { Length: > 0 } });
 }

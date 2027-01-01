@@ -4,6 +4,30 @@ All notable changes to WattLedger are documented here. The format is based on [K
 
 ## [Unreleased]
 
+## [0.6.0] - 2027-01-01
+
+**Windows x64** · [Installer](https://github.com/Nara-F/WattLedger/releases/download/v0.6.0/wattledger-setup-win-x64.exe) · [Portable ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.6.0/wattledger-desktop-win-x64.zip)
+
+**Linux x64** · [Ubuntu / Debian package](https://github.com/Nara-F/WattLedger/releases/download/v0.6.0/wattledger-linux-x64.deb) · [Portable ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.6.0/wattledger-desktop-linux-x64.zip)
+
+### What’s new
+
+- Drag across the power chart for live selection statistics. Long gaps fold into labeled breaks without changing elapsed time or inventing samples.
+- Expand a category to see its apps. Search, select matching apps and assign a tag in one operation. Tags stay in local preferences.
+- Read net energy without the scrollbar covering the last digit. Sleep details and menus use consistent spacing and selection feedback.
+- Check for a stable release at startup if you opt in. Downloads require confirmation. The updater checks the package size and SHA-256 before installation and stops if it detects a changed installation.
+
+**Upgrading from 0.5.0** — Quit the old desktop, including the tray icon. Install the same package type over your current installation. For portable builds, replace the files in the existing folder. Keep your data directory. The Windows installer is unsigned. Starting with 0.6.0, you can download and install future versions from Settings.
+
+### 中文说明
+
+- 拖动选区实时查看统计，长时间无数据的区间会折叠并标出时长。
+- 按类别展开应用，搜索后可多选并批量修改标签。标签保存在本机。
+- 修复滚动条遮挡净用电数值的问题，统一睡眠详情和菜单样式。
+- 新增启动时检查更新，默认关闭，下载前仍需确认。安装前会核验大小和 SHA-256，检测到安装文件变更时会停止更新。
+
+**从 0.5.0 升级** 请先从托盘退出旧版，使用相同类型的安装包覆盖升级。免安装版请替换原目录中的文件，保留数据目录。从 0.6.0 起，可在设置中下载安装后续版本。[中文升级指南](https://github.com/Nara-F/WattLedger/blob/v0.6.0/docs/guide.zh-CN.md#在应用内更新)
+
 ## [0.5.0] - 2027-01-01
 
 **Windows x64** · [Install WattLedger](https://github.com/Nara-F/WattLedger/releases/download/v0.5.0/wattledger-setup-win-x64.exe) · [Portable ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.5.0/wattledger-desktop-win-x64.zip)

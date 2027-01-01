@@ -8,30 +8,40 @@ namespace WattLedger.Desktop;
 internal enum UpdateState
 {
     Idle, Checking, Current, Available, Failed, Unsupported, Downloading, DownloadFailed,
-    VerificationFailed, Installing, InstallFailed, Restart, Exiting
+    VerificationFailed, Installing, InstallFailed, InstallationChanged, Restart, Exiting
 }
 
-internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? target = null) : IDisposable
+internal sealed class UpdateCheck : IDisposable
 {
+    private readonly HttpClient? _client;
+    internal UpdateCheck(HttpClient? client = null, UpdateTarget? target = null)
+    {
+        _client = client;
+        _target = target ?? UpdateTarget.Detect();
+        _installation = _target?.Snapshot();
+    }
+
     private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     {
         Timeout = TimeSpan.FromSeconds(30),
         MaxResponseContentBufferSize = 1024 * 1024
     };
     internal static readonly Version Current = new(typeof(UpdateCheck).Assembly.GetName().Version!.ToString(3));
-    private readonly UpdateTarget? _target = target ?? UpdateTarget.Detect();
+    private readonly UpdateTarget? _target;
+    private readonly UpdateTarget.Installation? _installation;
     private readonly CancellationTokenSource _shutdown = new();
     private CancellationTokenSource? _download;
     private Task _transfer = Task.CompletedTask;
     private UpdatePackage? _package;
     private int _percent;
     public UpdateState State { get; private set; }
-    public bool CanActivate => State is not (UpdateState.Checking or UpdateState.Installing or UpdateState.Exiting);
+    public bool CanActivate => State is not (UpdateState.Checking or UpdateState.Installing or UpdateState.Exiting or UpdateState.InstallationChanged);
     public event Action? Changed;
     public event Action? ExitRequested;
 
     public string Caption => AppText.Get(State switch
     {
+        UpdateState.InstallationChanged => "Reopen the app",
         UpdateState.Checking => "Checking…",
         UpdateState.Available => "Download and install",
         UpdateState.Downloading => "Cancel",
@@ -48,6 +58,7 @@ internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? targe
         {
             var status = State switch
             {
+                UpdateState.InstallationChanged => AppText.Get("Installation changed. Quit and reopen WattLedger."),
                 UpdateState.Current => AppText.Get("Up to date"),
                 UpdateState.Available => AppText.Format("Version {0} available", _package!.Version),
                 UpdateState.Failed => AppText.Get("Couldn’t check for updates"),
@@ -91,6 +102,21 @@ internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? targe
                 return;
         }
 
+        await CheckAsync();
+    }
+
+    // A startup check must never execute the button's download, cancel or restart action.
+    internal Task CheckOnStartupAsync(bool enabled) =>
+        enabled && _target is not null && State == UpdateState.Idle && !_shutdown.IsCancellationRequested
+            ? CheckAsync() : Task.CompletedTask;
+
+    private async Task CheckAsync()
+    {
+        if (_target is not null && !_target.IsUnchanged(_installation))
+        {
+            SetState(UpdateState.InstallationChanged);
+            return;
+        }
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
         var token = timeout.Token;
@@ -101,7 +127,7 @@ internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? targe
             using var request = new HttpRequestMessage(HttpMethod.Get, $"https://api.github.com/repos/{UpdatePackage.Repository}/releases/latest");
             request.Headers.UserAgent.ParseAdd($"WattLedger/{Current}");
             request.Headers.Accept.ParseAdd("application/vnd.github+json");
-            using var response = await (client ?? Http).SendAsync(request, token);
+            using var response = await (_client ?? Http).SendAsync(request, token);
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token));
             var release = json.RootElement;
@@ -110,7 +136,8 @@ internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? targe
                 tag is not ['v', ..] || !Version.TryParse(tag.AsSpan(1), out var version) ||
                 version.Build < 0 || tag != $"v{version.ToString(3)}")
                 throw new JsonException();
-            if (version <= Current) SetState(UpdateState.Current);
+            if (_target is not null && !_target.IsUnchanged(_installation)) SetState(UpdateState.InstallationChanged);
+            else if (version <= Current) SetState(UpdateState.Current);
             else if (_target is null) SetState(UpdateState.Unsupported);
             else
             {
@@ -142,13 +169,18 @@ internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? targe
         DirectoryInfo? staging = null;
         try
         {
+            if (!_target!.IsUnchanged(_installation))
+            {
+                SetState(UpdateState.InstallationChanged);
+                return;
+            }
             staging = Directory.CreateTempSubdirectory("wattledger-update-");
             var file = Path.Combine(staging.FullName, _package!.Name);
             await using (var output = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true))
-                await _package.DownloadAsync(client ?? Http, output, progress.Report, timeout.Token);
+                await _package.DownloadAsync(_client ?? Http, output, progress.Report, timeout.Token);
             timeout.Token.ThrowIfCancellationRequested();
             SetState(UpdateState.Installing);
-            var exit = await _target!.InstallAsync(file);
+            var exit = await _target.InstallAsync(file, _installation);
             if (exit)
             {
                 SetState(UpdateState.Exiting);
@@ -159,6 +191,10 @@ internal sealed class UpdateCheck(HttpClient? client = null, UpdateTarget? targe
         catch (OperationCanceledException)
         {
             SetState(cancel.IsCancellationRequested ? UpdateState.Available : UpdateState.DownloadFailed);
+        }
+        catch (UpdateTarget.ChangedException)
+        {
+            SetState(UpdateState.InstallationChanged);
         }
         catch (InvalidDataException)
         {

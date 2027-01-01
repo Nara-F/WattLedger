@@ -361,9 +361,11 @@ public sealed class LinuxDesktopTests
             Assert.Equal(ChartInteractionMode.Pan, mode.SelectedItem);
             mode.SelectedItem = ChartInteractionMode.Select;
             Assert.Equal(ChartInteractionMode.Select, mode.SelectedItem);
-            var analysis = Assert.Single(controls.OfType<Expander>(), control => control.Name == "SelectionAnalysis");
-            Assert.False(analysis.IsExpanded);
-            analysis.IsExpanded = true;
+            Assert.DoesNotContain(controls.OfType<Expander>(), control => control.Name == "SelectionAnalysis");
+            var edit = Assert.Single(controls.OfType<Button>(), button => button.Name == "EditRange");
+            var editor = Assert.Single(controls.OfType<StackPanel>(), panel => panel.Name == "RangeEditor");
+            Assert.False(editor.IsVisible);
+            edit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Dispatcher.UIThread.RunJobs();
             controls = Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(window).ToArray();
             var from = Assert.Single(controls.OfType<TextBox>(), box => box.Name == "SelectionStart");
@@ -373,12 +375,15 @@ public sealed class LinuxDesktopTests
             to.Text = "00:15:00";
             calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             var summary = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionSummary");
-            Assert.Contains("Coverage", summary.Text);
+            Assert.False(editor.IsVisible);
+            Assert.True(summary.IsEffectivelyVisible);
+            Assert.Contains("samples", Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionContext").Text);
             Assert.Contains("used", summary.Text);
             var results = Assert.Single(controls.OfType<Border>(), border => border.Name == "SelectionResults");
             Assert.True(results.IsVisible);
             Assert.Contains(controls.OfType<TextBlock>(), text => text.Text == "Net energy");
             Assert.Contains(controls.OfType<TextBlock>(), text => text.Text == "Average power");
+            edit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             from.Text = "not a time";
             calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             var validation = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionValidation");
@@ -479,6 +484,8 @@ public sealed class LinuxDesktopTests
             var to = Assert.Single(controls.OfType<TextBox>(), box => box.Name == "SelectionEnd");
             var calculate = Assert.Single(controls.OfType<Button>(), button => Equals(button.Content, "Calculate"));
             var summary = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionValidation");
+            Assert.Single(controls.OfType<Button>(), button => button.Name == "EditRange")
+                .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             from.Text = "23:00";
             to.Text = "01:00";
             calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
