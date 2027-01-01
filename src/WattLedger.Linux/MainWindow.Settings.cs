@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -9,12 +10,19 @@ namespace WattLedger.Linux;
 
 internal sealed partial class MainWindow
 {
+    private readonly UpdateCheck _updates = new();
+    private readonly Button _checkUpdates = new() { Name = "CheckUpdates" };
+    private readonly TextBlock _updateLabel = DetailText("");
+    private readonly ClosePreference _closePreference;
+    private CloseAction _closeAction;
     private readonly RecordingPreference _recording;
     private readonly ScrollViewer _dashboard = new();
     private readonly ScrollViewer _settings = new() { IsVisible = false, Name = "SettingsPage" };
     private readonly ToggleSwitch _login = new() { Name = "StartAtLogin", OnContent = null, OffContent = null };
     private readonly Button _startup = new();
     private readonly Button _removeStartup = new() { [!ContentControl.ContentProperty] = Localized("Disable start at login") };
+    private readonly ToggleSwitch _trayPreview = new() { Name = "TrayHoverPreview", OnContent = null, OffContent = null };
+    private readonly TextBlock _previewNotice = DetailText("");
     private readonly ToggleSwitch _standbyAlerts = new() { Name = "StandbyAlerts", OnContent = null, OffContent = null };
     private readonly ToggleSwitch _recordApps = new() { Name = "RecordAppUsage", OnContent = null, OffContent = null };
     private readonly TextBlock _settingsError = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brush("RedBrush") };
@@ -40,7 +48,7 @@ internal sealed partial class MainWindow
     {
         _startup.Classes.Add("command");
         _removeStartup.Classes.Add("command");
-        _login.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Start at login"));
+        _login.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Start in tray at login"));
         _login.Click += (_, _) => ChangeStartup(_login.IsChecked == true);
         _startup.Click += (_, _) => ChangeStartup(true);
         _removeStartup.Click += (_, _) => ChangeStartup(false);
@@ -81,38 +89,142 @@ internal sealed partial class MainWindow
             }
         };
 
-        var appearance = new StackPanel
+        var close = new ComboBox
         {
-            Spacing = 12,
-            Children =
+            Name = "CloseActionSelector",
+            Width = 180,
+            ItemsSource = Enum.GetValues<CloseAction>(),
+            ItemTemplate = new FuncDataTemplate<CloseAction>((action, _) =>
+                ChoiceText(action == CloseAction.Tray ? "Hide to tray" : "Quit application")),
+            SelectedItem = _closeAction
+        };
+        close.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("When closing the window"));
+        close.SelectionChanged += (_, _) =>
+        {
+            if (close.SelectedItem is not CloseAction action || action == _closeAction) return;
+            try
             {
-                SettingRow("Theme", CreateThemeSelector()),
-                new Border { Height = 1, Background = Brush("BorderBrush") },
-                SettingRow("Language", CreateLanguageSelector())
+                _closePreference.Save(action);
+                _closeAction = action;
+                _settingsError.Text = "";
+            }
+            catch (Exception ex)
+            {
+                close.SelectedItem = _closeAction;
+                _settingsError.Text = AppText.Get("Could not save close action") + " · " + ex.Message;
             }
         };
-        static StackPanel Section(string title, Control rows)
+
+        _trayPreview.IsChecked = _recording.LoadTrayPreview();
+        _trayPreview.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Tray hover preview"));
+        _trayPreview.Click += async (_, _) => await ChangeTrayPreviewAsync();
+        _previewNotice.IsVisible = false;
+        static Control Section(string title, string icon, params Control[] rows)
         {
-            var group = PanelBorder(rows);
-            group.Padding = new Thickness(18, 14);
-            return new StackPanel { Spacing = 8, Children = { ValueText(title, 16, "TextBrush"), group } };
+            var stack = new StackPanel { Spacing = 10 };
+            foreach (var row in rows)
+            {
+                if (stack.Children.Count > 0)
+                    stack.Children.Add(new Border { Height = 1, Background = Brush("BorderBrush") });
+                stack.Children.Add(row);
+            }
+            var label = ValueText(title, 14, "MutedBrush");
+            label.VerticalAlignment = VerticalAlignment.Center;
+            var heading = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Margin = new Thickness(8, 0, 0, 0),
+                Children = { Aniterial.Icon(icon, 21), label }
+            };
+            return new StackPanel { Spacing = 8, Children = { heading, PanelBorder(stack) } };
         }
 
-        return new StackPanel
+        var tray = new StackPanel
         {
-            MaxWidth = 660,
-            Spacing = 18,
+            Spacing = 4,
             Children =
             {
-                Section("Appearance", appearance),
-                Section("Startup", SettingRow("Start at login", startup, "Start in the tray after signing in.")),
-                Section("Notifications", SettingRow("Standby drain alerts", _standbyAlerts,
-                    "Show a system notification when a confirmed sleep uses more battery than usual.")),
-                Section("Privacy", SettingRow("Record app usage", _recordApps,
-                    "Store app names and CPU time locally. Energy estimates require supported counters.")),
-                _settingsError
+                SettingRow("Tray hover preview", _trayPreview, GnomePreviewInstaller.IsGnome
+                    ? "Installs the GNOME extension for your account." : null),
+                _previewNotice
             }
         };
+        _checkUpdates.Classes.Add("command");
+        _checkUpdates.Click += async (_, _) => await _updates.ActivateAsync();
+        _updates.Changed += RefreshUpdates;
+        RefreshUpdates();
+        Grid.SetColumn(_checkUpdates, 1);
+        _updateLabel.VerticalAlignment = VerticalAlignment.Center;
+        _settingsError.IsVisible = false;
+        _settingsError.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == TextBlock.TextProperty)
+                _settingsError.IsVisible = !string.IsNullOrEmpty(_settingsError.Text);
+        };
+        return new StackPanel
+        {
+            MaxWidth = 680,
+            Spacing = 22,
+            Children =
+            {
+                Section("General", "mi_tune",
+                    SettingRow("Theme", CreateThemeSelector()),
+                    SettingRow("Language", CreateLanguageSelector()),
+                    tray,
+                    SettingRow("Start in tray at login", startup),
+                    SettingRow("When closing the window", close, "Quitting stops recording.")),
+                Section("Recording and alerts", "Bell",
+                    SettingRow("Standby drain alerts", _standbyAlerts),
+                    SettingRow("Record app usage", _recordApps, "App names and CPU time stay on this device.")),
+                _settingsError,
+                new Grid
+                {
+                    ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+                    ColumnSpacing = 12,
+                    Margin = new Thickness(8, 0),
+                    Children = { _updateLabel, _checkUpdates }
+                }
+            }
+        };
+    }
+
+    private void RefreshUpdates()
+    {
+        _checkUpdates.IsEnabled = _updates.State != UpdateState.Checking;
+        _checkUpdates.Content = _updates.Caption;
+        _updateLabel.Text = _updates.Label;
+    }
+
+    private async Task ChangeTrayPreviewAsync(bool retry = false)
+    {
+        var enabled = _trayPreview.IsChecked == true;
+        _trayPreview.IsEnabled = false;
+        _previewNotice.IsVisible = false;
+        try
+        {
+            if (GnomePreviewInstaller.IsGnome && _monitorTrayHost)
+            {
+                var active = await GnomePreviewInstaller.SetEnabledAsync(enabled);
+                if (enabled && !active)
+                {
+                    _previewNotice.Text = AppText.Get("Sign out and back in so GNOME can discover the extension. WattLedger will enable it on next launch.");
+                    _previewNotice.IsVisible = true;
+                }
+            }
+            if (!retry) _recording.SaveTrayPreview(enabled);
+        }
+        catch (Exception ex)
+        {
+            if (!retry) _trayPreview.IsChecked = !enabled;
+            _previewNotice.Text = AppText.Get("Could not update tray preview") + " · " + ex.Message;
+            _previewNotice.IsVisible = true;
+        }
+        finally
+        {
+            _trayPreview.IsEnabled = true;
+            if (!_disposed) UpdateTrayTooltip(_latestStatus);
+        }
     }
 
     private static Grid SettingRow(string label, Control control, string? description = null)

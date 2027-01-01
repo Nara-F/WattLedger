@@ -375,6 +375,10 @@ public sealed class LinuxDesktopTests
             var summary = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionSummary");
             Assert.Contains("Coverage", summary.Text);
             Assert.Contains("used", summary.Text);
+            var results = Assert.Single(controls.OfType<Border>(), border => border.Name == "SelectionResults");
+            Assert.True(results.IsVisible);
+            Assert.Contains(controls.OfType<TextBlock>(), text => text.Text == "Net energy");
+            Assert.Contains(controls.OfType<TextBlock>(), text => text.Text == "Average power");
             from.Text = "not a time";
             calculate.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             var validation = Assert.Single(controls.OfType<TextBlock>(), text => text.Name == "SelectionValidation");
@@ -399,6 +403,12 @@ public sealed class LinuxDesktopTests
                 Assert.NotNull(bitmap);
                 bitmap.Save(path, PngBitmapEncoderOptions.Default);
             }
+            var clear = Assert.Single(controls.OfType<Button>(), button =>
+                Avalonia.Automation.AutomationProperties.GetName(button) == "Clear selection");
+            clear.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.False(results.IsVisible);
+            Assert.Empty(from.Text!);
+            Assert.Empty(to.Text!);
         }
         finally
         {

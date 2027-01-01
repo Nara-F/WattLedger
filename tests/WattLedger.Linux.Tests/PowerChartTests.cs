@@ -13,6 +13,25 @@ namespace WattLedger.Linux.Tests;
 public sealed class PowerChartTests
 {
     [Fact]
+    public void Selection_readings_keep_gaps_distinct_from_measured_zero()
+    {
+        var start = DateTimeOffset.UtcNow;
+        var end = start.AddSeconds(40);
+        var viewport = new ChartTimeRange(start.AddMinutes(-1), end.AddMinutes(1));
+        var stats = ChartSeries.Summarize([new(start, 8), new(end, 8, BreakBefore: true)], start, end);
+        var missing = SelectionReadings.From(stats);
+        Assert.Equal("—", missing.Net);
+        Assert.Equal("—", missing.Average);
+        Assert.Equal($"{0:0.#%}", missing.Coverage);
+        Assert.Equal($"{start.ToLocalTime():HH:mm:ss} – {end.ToLocalTime():HH:mm:ss}",
+            OverviewReadings.Range(viewport, 2, stats));
+        var zero = SelectionReadings.From(ChartSeries.Summarize([new(start, 0), new(end, 0)], start, end));
+        Assert.Equal($"{0:0.000} Wh", zero.Net);
+        Assert.Equal($"{0:0.00} W", zero.Average);
+        Assert.Equal($"{1:0.#%}", zero.Coverage);
+    }
+
+    [Fact]
     public void Short_sample_window_uses_data_range_and_keeps_point_spacing()
     {
         var first = new DateTimeOffset(2026, 10, 22, 8, 0, 0, TimeSpan.Zero);

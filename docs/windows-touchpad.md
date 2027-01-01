@@ -20,6 +20,6 @@ Local validation on Linux covers shared scale math, native packet/coordinate dec
 
 ## Optional input diagnostics
 
-Set `WATTLEDGER_INPUT_TRACE=1` before starting the desktop and capture its standard error from a terminal/redirected launch. The opt-in trace names the input path, modifier flags, wheel steps or gesture scale/distance; it is off by default and does not include database contents or transmit anything. If a device never delivers a zoom input path, retain the zoom buttons and +/- keys while reporting the Windows build, device type and observed trace.
+Set `WATTLEDGER_INPUT_TRACE=1` before starting the desktop and capture its standard error from a terminal/redirected launch. The opt-in trace names the input path, modifier flags, wheel steps or gesture scale/distance; it is off by default and does not include database contents or transmit anything. If a device never delivers a zoom input path, retain the zoom menu commands and +/- keys while reporting the Windows build, device type and observed trace.
 
 References: [Precision Touchpad input delivery](https://learn.microsoft.com/en-us/windows/win32/input-precisiontouchpad/precision-touchpad-portal), [WM_GESTURE ownership and zoom arguments](https://learn.microsoft.com/en-us/windows/win32/wintouch/wm-gesture), [GESTUREINFO and physical coordinates](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-gestureinfo), [WPF Windows Touch manipulation](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/advanced/walkthrough-creating-your-first-touch-application).

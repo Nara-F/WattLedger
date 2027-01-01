@@ -1,65 +1,50 @@
 # WattLedger
 
-**English** · [简体中文](README.zh-CN.md) · v0.4.0 · [What's new](CHANGELOG.md)
+**English** · [简体中文](README.zh-CN.md) · [What’s new in 0.5.0](CHANGELOG.md)
 
-**How much battery did your laptop lose overnight? How much did that video call use?** WattLedger tracks battery use on Windows and Linux laptops from the moment you open it. Your history stays on your computer. No account required.
+**See where your laptop’s battery goes.** Measure a video call, compare apps, or find out how much charge you lost overnight. WattLedger starts recording when you open it. Your history stays on your computer. No account required.
 
-**[Download for Windows x64](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-setup-win-x64.exe)** · **[Download for Ubuntu or Debian x64](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-linux-x64.deb)** · [All downloads and checksums](https://github.com/Nara-F/WattLedger/releases/latest)
+**[Download for Windows](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-setup-win-x64.exe)** · **[Download for Ubuntu or Debian](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-linux-x64.deb)** · [Portable builds and checksums](https://github.com/Nara-F/WattLedger/releases/latest)
+
+![Overview with live power, remaining charge and today’s energy using sample data](docs/overview-en.png)
 
 ## Get started
 
-**Windows 10 or 11** — Open `wattledger-setup-win-x64.exe` and select **Install**. WattLedger opens automatically. Next time, search for it in the Start menu. The installer works for your account without administrator rights and includes the .NET runtime. It is unsigned, so Windows may show an unknown publisher warning.
+**Windows 10 or 11 · x64** — Open the installer and choose **Install**. WattLedger opens automatically. Next time, find it in the Start menu. Installation is for your account and needs no administrator rights. The installer is unsigned, so Windows may show an unknown publisher warning. For a [portable copy](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-desktop-win-x64.zip), extract the entire ZIP and run `WattLedger.exe`.
 
-**Ubuntu 24.04 or Debian 12/13** — Open a terminal in your download folder, run the command below, then launch WattLedger from the applications menu.
+**Ubuntu 24.04 or Debian 12/13 · x64** — Run this command in your download folder, then open WattLedger from the applications menu.
 
 ```sh
 sudo apt install ./wattledger-linux-x64.deb
 ```
 
-Prefer to try it first? Extract the entire [Windows portable ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-desktop-win-x64.zip) and run `WattLedger.exe`. The portable app also saves your history locally.
+Unplug your laptop and use it for a few minutes. In **Overview**, watts (W) tell you how fast the battery is draining. Watt-hours (Wh) tell you how much energy you used. Half an hour at 10 W uses 5 Wh.
 
-### Your first few minutes
+## How much battery did that call use?
 
-1. Open **Overview**. To switch languages, press `Ctrl+,` and choose **Appearance → Language**.
-2. Unplug your laptop and use it for a few minutes. The green line shows power in **watts (W)**. The dashed blue line shows battery percentage. **Watt-hours (Wh)** tell you how much energy you used. Drawing 10 W for half an hour uses 5 Wh.
-3. To check a meeting, expand **Selection analysis** below the chart. Enter today's start and end times and press Enter. Choose **Follow live** to return to the latest readings.
+In **Overview**, choose **Select** and drag across the call on the chart. For precise times, expand **Selection analysis**, enter the start and end times, and press Enter. Choose **Resume live** to return to the latest readings. [See an example](docs/selection-analysis.png)
 
-![Overview on Windows showing 73% remaining, 8.45 W of live power and 16.80 Wh used today](docs/overview-windows.png)
+## Which apps use the most energy?
 
-*Sample data shown in Simplified Chinese. The app also supports English.* [Applications](docs/applications.png) · [Sessions](docs/history.png) · [Quick preview](docs/quick-preview.png)
+Turn on **Settings → Recording and alerts → Record app usage**. After about a minute, open **Applications** and hover over the ring to see each app’s energy and share. Select **Group by category** to compare all your browsers or development tools together.
 
-## Did my laptop lose more power than usual overnight?
+Estimates can include time on AC power. **Battery equiv.** expresses that energy as a percentage of a full charge. App estimates never add to your ledger total. [See Applications](docs/app-usage.png) · [How estimates work](docs/METHODOLOGY.md#8-application-usage-estimates)
 
-Unplug it and keep WattLedger running through sleep. You can minimize it or leave it in the tray. After waking, open **Sessions** to see the duration, energy used and average power. Expand **30-day history** to compare days.
+## Was last night’s drain unusual?
 
-If you don't see a comparison yet, check the latest interval. Each sleep needs to last at least one hour, with battery power and reliable readings at both ends. WattLedger must observe the sleep and wake events. It needs at least three earlier qualifying sleeps within 30 days to establish what's typical. Inferred gaps don't count.
+Leave WattLedger running on battery before sleep. After wake, open **Sessions** to review the latest sleep. Once you have three qualifying earlier sleeps in the past 30 days, WattLedger can flag unusually high drain. [How sleep comparisons work](docs/standby-analysis.md)
 
-For optional notifications, turn on **Settings → Notifications → Standby drain alerts**. A wake hint may explain why the laptop woke up. It cannot identify what consumed the energy. [How the comparison works](docs/standby-analysis.md)
+In **30 days**, select a day to see its details. Orange marks incomplete totals. Blank dates have no records. Each session’s battery bar shows the charge left at the end. [Today’s ledger](docs/ledger-today.png) · [30 days](docs/records-month.png)
 
-## Which apps used the most CPU time?
+## Everyday use
 
-Enable **Settings → Privacy → Record app usage**. Wait a full minute, then open **Applications**. Compare individual apps or select **Group by category**.
+- **Keep recording.** Press `Ctrl+,` and enable **General → Start in tray at login**. Hiding to the tray keeps recording. Quitting stops it. On Linux without a tray, minimize the window.
+- **Check for updates.** Choose **Check for updates** at the bottom of [Settings](docs/settings-en.png). If an update is available, select **View release** to open the GitHub download page. Quit WattLedger, then run the new installer or repeat the Linux install command above. Your history and preferences stay in place.
+- **Export or back up.** Export today’s data from **Actions**. For a full backup, open the data folder, quit all recorders, then copy the entire folder.
+- **Uninstall.** Use **Settings → Apps** on Windows or run `sudo apt remove wattledger` on Linux. Your history stays on the computer.
 
-Bars show each app's share of recorded CPU time. Energy estimates depend on hardware counters. A dash means the estimate is unavailable. You can still compare CPU time. Screen and GPU energy are difficult to assign to specific apps.
+Recording and reports work offline. Only manual update checks contact GitHub. Your ledger is never uploaded. App usage recording is off by default. Regular Windows samples can still include the foreground process name. Review exports before sharing. [Find or delete your data](docs/PRIVACY.md)
 
-## Common questions
-
-| What happened? | What to do |
-| --- | --- |
-| I forget to open WattLedger. | Enable **Settings → Startup → Start at login**. The app can't recover readings from before it started. |
-| The graph stopped moving. | Choose **Follow live**. If you see **NOT RECORDING**, quit any other recorder using the same database and reopen WattLedger. |
-| Power is negative. | Your battery is charging. Positive readings mean it's discharging. |
-| I can't find the Linux tray icon. | Leave the window open or minimized. If the window won't open, try `wattledger-desktop --backend=x11`. [Linux display help](docs/linux-display-backends.md) |
-| I only need a small battery display. | Choose **Quick preview** in the sidebar. Press Esc to dismiss it. |
-
-## Export, update or uninstall
-
-- **Export today's readings** from **Actions** as CSV, JSON or a report. For a full backup, choose **Open data folder**, quit the app and any command-line recorder, then copy the entire folder.
-- **Update on Windows** by choosing **Quit** in the tray and running the new installer. It uses the same `%LocalAppData%\Programs\WattLedger` folder as the earlier `Install.cmd`. If you switched from a portable copy, check **Settings → Startup** for a login shortcut that needs repair.
-- **Uninstall** after quitting the app. Find WattLedger under **Settings → Apps** on Windows, or run `sudo apt remove wattledger` on Linux. Your history and preferences stay on the computer.
-
-WattLedger doesn't upload your records. App usage recording is off by default. On Windows, regular battery samples can still include the foreground process name. Review app names, device serial numbers and local paths before sharing exports or diagnostics. [Find or delete your data](docs/PRIVACY.md)
-
-[Report a problem](https://github.com/Nara-F/WattLedger/issues/new/choose) · [Chart controls](docs/chart-navigation.md) · [CLI and source builds](docs/advanced.md) · [Calculations](docs/METHODOLOGY.md) · [Supported hardware](docs/supported-hardware.md)
+[Report a problem](https://github.com/Nara-F/WattLedger/issues/new/choose) · [Chart controls](docs/chart-navigation.md) · [Linux display help](docs/linux-display-backends.md) · [Hardware support](docs/supported-hardware.md) · [CLI and source builds](docs/advanced.md)
 
 Nara-F maintains this independent edition of [dazi9/WattLedger](https://github.com/dazi9/WattLedger) under the original [MIT license](LICENSE).

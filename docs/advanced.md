@@ -4,7 +4,7 @@
 
 ## Run the CLI without a development environment
 
-The Ubuntu and Debian package includes the CLI. For Windows, extract the [Windows CLI ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-cli-win-x64.zip) **into its own folder**. Windows treats the CLI and desktop executable names as identical. In PowerShell, replace `wattledger` in the examples below with `.\wattledger.exe` from the CLI folder.
+The Ubuntu and Debian package includes the CLI. For Windows, extract the [Windows CLI ZIP](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-cli-win-x64.zip) **into its own folder**. Windows treats the CLI and desktop executable names as identical. In PowerShell, replace `wattledger` in the examples below with `.\wattledger.exe` from the CLI folder.
 
 | Task | Command |
 | --- | --- |
@@ -17,6 +17,14 @@ The Ubuntu and Debian package includes the CLI. For Windows, extract the [Window
 | Check sensor coverage | `wattledger diag` |
 
 Only one recorder can write to a database. Quit the desktop before starting `wattledger watch`. Stop with Ctrl+C. Pass `--apps` to record application CPU usage as well. CLI energy estimates use Linux powercap. For confirmed sleep events or Windows per-app energy estimates, keep the desktop running instead. Review paths and serial numbers before sharing diagnostics.
+
+## Desktop options
+
+Press `Ctrl+,` to open Settings. Under **General**, choose **Hide to tray** to keep recording when the window closes or **Quit application** to stop. Launch again to bring the window forward. Linux needs a StatusNotifier or AppIndicator host. If the host disappears, the window comes back.
+
+**Tray hover preview** shows battery level, power and estimated time. On GNOME 46–50, enabling it installs the bundled extension for your user account. Sign out and back in if prompted. Other Linux desktops control how they display tray titles.
+
+Login startup is opt-in and per user. After moving the executable or switching databases, use the repair option in General. Windows uses the current user's Run key. Linux uses XDG autostart. Windows follows the system animation setting. Linux checks GNOME at launch and also accepts `WATTLEDGER_REDUCE_MOTION=1`.
 
 ## Build prerequisites
 

@@ -4,6 +4,28 @@ All notable changes to WattLedger are documented here. The format is based on [K
 
 ## [Unreleased]
 
+## [0.5.0] - 2027-01-01
+
+**Windows x64** · [Install WattLedger](https://github.com/Nara-F/WattLedger/releases/download/v0.5.0/wattledger-setup-win-x64.exe) · [Portable ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.5.0/wattledger-desktop-win-x64.zip)
+
+**Ubuntu / Debian x64** · [Download the Debian package](https://github.com/Nara-F/WattLedger/releases/download/v0.5.0/wattledger-linux-x64.deb) · [Installation guide](https://github.com/Nara-F/WattLedger/blob/v0.5.0/README.md)
+
+### What’s new
+
+- Check for stable updates at the bottom of Settings. Only a manual check contacts GitHub. You decide when to download and install.
+- See remaining charge, live power and today’s energy together. Select a time range to measure a meeting or a work session.
+- Hover over the Applications ring to compare energy estimates. The color-coded list doubles as the legend. When counters are unavailable, Device share can estimate usage from concurrent discharge.
+- Review daily totals across 30 days. Battery bars now show the charge left at the end of each session.
+- Choose whether closing the window hides it in the tray or quits. Enable tray previews in General. Aniterial icons respond to the pointer and respect reduced motion.
+
+Quit WattLedger before installing. Your history and preferences stay in place. Windows may show an unknown publisher warning because the installer is unsigned.
+
+### 中文说明
+
+在设置底部手动检查更新。新版概览集中显示剩余电量、实时功率和今日用电。拖选时段即可查看耗电，悬停圆环可以比较应用用量。近 30 天支持按日查看，每段记录的电量条显示结束时的剩余电量。还可以在设置中选择关闭窗口时隐藏到托盘或退出。
+
+更新前请先退出 WattLedger。安装会保留账本和偏好设置。Windows 安装包尚未签名，系统可能提示发布者未知。[中文安装说明](https://github.com/Nara-F/WattLedger/blob/v0.5.0/README.zh-CN.md)
+
 ## [0.4.0] - 2027-01-01
 
 This is the first independent release from [Nara-F/WattLedger](https://github.com/Nara-F/WattLedger), based on [dazi9/WattLedger](https://github.com/dazi9/WattLedger) under the MIT license. It includes the 0.3 history view, application categories, tray preview and packaging fixes.

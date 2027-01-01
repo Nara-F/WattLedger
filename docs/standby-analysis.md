@@ -25,9 +25,9 @@ For example, previous averages of 0.30 W, 0.40 W and 0.50 W give a baseline of 0
 
 ## Where to find the comparison
 
-Open **Sessions** or run `wattledger standby` with optional `--json` for the latest interval, comparison status, count, median and wake hint. A high reading also links from Overview to Sessions.
+Open **Sessions → 30 days** or run `wattledger standby` with optional `--json` for the latest interval, comparison status, count, median and wake hint. A high reading also links from Overview to Sessions.
 
-System notifications are optional. Turn on **Settings → Notifications → Standby drain alerts** to request a Windows tray balloon or a Linux desktop notification on a newly confirmed elevated sleep. Opening the app and reviewing history do not replay notifications. Linux requires `/usr/bin/notify-send` and a running desktop notification service. System settings may suppress notifications. The in-app comparison works independently.
+System notifications are optional. Turn on **Settings → Recording and alerts → Standby drain alerts** to request a Windows tray balloon or a Linux desktop notification on a newly confirmed elevated sleep. Opening the app and reviewing history do not replay notifications. Linux requires `/usr/bin/notify-send` and a running desktop notification service. System settings may suppress notifications. The in-app comparison works independently.
 
 ## How to interpret a wake hint
 

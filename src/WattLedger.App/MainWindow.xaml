@@ -10,6 +10,28 @@
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource WindowBackgroundBrush}"
         Style="{StaticResource DesktopWindow}">
+    <Window.Resources>
+        <Style x:Key="LedgerRow" TargetType="Grid">
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Accent}" Value="GreenBrush">
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource GreenBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Accent}" Value="BlueBrush">
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource BlueBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style TargetType="Image" x:Key="Aniterial">
+            <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
+            <Setter Property="Source" Value="{Binding Tag, RelativeSource={RelativeSource Self}}" />
+        </Style>
+        <Style TargetType="Image" x:Key="HoverIcon" BasedOn="{StaticResource Aniterial}">
+            <EventSetter Event="MouseEnter" Handler="ReplayIcon" />
+            <EventSetter Event="MouseLeave" Handler="ResetIcon" />
+        </Style>
+        <BooleanToVisibilityConverter x:Key="VisibleIf" />
+    </Window.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition x:Name="SidebarColumn" Width="192" />
@@ -27,17 +49,15 @@
                         <TextBlock x:Name="BrandCaption" Text="WattLedger" Style="{StaticResource TitleText}" FontSize="16"
                                    Margin="9,0,0,0" VerticalAlignment="Center" />
                     </StackPanel>
-                    <Button x:Name="OverviewButton" Style="{StaticResource SidebarAction}"
+                    <Button x:Name="OverviewButton" Style="{StaticResource SidebarAction}" Tag="/Aniterial/Activity.png"
                             Content="{local:Translate Text=Overview}" Click="Navigate_Click" />
-                    <Button x:Name="ApplicationsButton" Style="{StaticResource SidebarAction}"
+                    <Button x:Name="ApplicationsButton" Style="{StaticResource SidebarAction}" Tag="/Aniterial/mi_apps.png"
                             Content="{local:Translate Text=Applications}" Click="Navigate_Click" />
-                    <Button x:Name="SessionsButton" Style="{StaticResource SidebarAction}"
+                    <Button x:Name="SessionsButton" Style="{StaticResource SidebarAction}" Tag="/Aniterial/History.png"
                             Content="{local:Translate Text=Sessions}" Click="Navigate_Click" />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
-                    <Button x:Name="PreviewButton" Style="{StaticResource SidebarAction}"
-                            Content="{local:Translate Text=&quot;Quick preview&quot;}" Click="Preview_Click" />
-                    <Button x:Name="ActionsButton" Style="{StaticResource SidebarAction}"
+                    <Button x:Name="ActionsButton" Style="{StaticResource SidebarAction}" Tag="/Aniterial/More.png"
                             Content="{local:Translate Text=Actions}" Click="OpenMenu_Click">
                         <Button.ContextMenu>
                             <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">
@@ -54,7 +74,7 @@
                         </Button.ContextMenu>
                     </Button>
                     <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="10,10" />
-                    <Button x:Name="SettingsButton" Style="{StaticResource SidebarAction}"
+                    <Button x:Name="SettingsButton" Style="{StaticResource SidebarAction}" Tag="/Aniterial/Settings.png"
                             Content="{local:Translate Text=Settings}" Click="Settings_Click"
                             AutomationProperties.AcceleratorKey="Ctrl+," />
                 </StackPanel>
@@ -69,15 +89,48 @@
             <DockPanel Margin="0,0,0,22">
                 <Button x:Name="DoneButton" DockPanel.Dock="Right" Content="{local:Translate Text=Done}"
                         Click="Done_Click" Margin="16,0,0,0" MinWidth="76" AutomationProperties.AcceleratorKey="Esc" />
+                <Border DockPanel.Dock="Right" Visibility="{Binding Visibility, ElementName=SessionsPage}" Background="{DynamicResource CardBrush}"
+                        CornerRadius="10" Padding="3" VerticalAlignment="Center" Margin="12,0,0,0">
+                    <Border.Resources>
+                        <Style TargetType="RadioButton">
+                            <Setter Property="FontSize" Value="13" />
+                            <Setter Property="MinWidth" Value="76" />
+                            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="RadioButton">
+                                        <Border x:Name="Segment" Padding="12,4" MinHeight="28" CornerRadius="7" Background="Transparent">
+                                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Segment" Property="Background" Value="{DynamicResource RowHoverBrush}" />
+                                            </Trigger>
+                                            <Trigger Property="IsChecked" Value="True">
+                                                <Setter TargetName="Segment" Property="Background" Value="{DynamicResource ButtonBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Border.Resources>
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="TodayPeriod" IsChecked="True" Content="{local:Translate Text=Today}" />
+                        <RadioButton x:Name="MonthPeriod" Content="{local:Translate Text=&quot;30 days&quot;}" />
+                    </StackPanel>
+                </Border>
                 <TextBlock x:Name="PageHeading" DockPanel.Dock="Left" Style="{StaticResource TitleText}" VerticalAlignment="Center" />
-                <StackPanel HorizontalAlignment="Right" VerticalAlignment="Center" Margin="20,0,0,0">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <DockPanel VerticalAlignment="Center" Margin="20,0,0,0">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Visibility="{Binding Visibility, ElementName=DashboardPage}" ToolTip="{Binding StateDetail}" Margin="14,0,0,0">
                         <Ellipse Width="8" Height="8" Fill="{Binding StateBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding StateText}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding StateText}" Style="{StaticResource SubtleText}" AutomationProperties.HelpText="{Binding StateDetail}" />
                     </StackPanel>
                     <TextBlock Text="{Binding StatusText}" Style="{StaticResource SubtleText}" TextAlignment="Right"
-                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding StatusText}" />
-                </StackPanel>
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip="{Binding StatusText}" />
+                </DockPanel>
             </DockPanel>
 
             <ScrollViewer Grid.Row="1" x:Name="DashboardPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -87,48 +140,46 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <Border Style="{StaticResource Card}" Padding="18,16">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.45*" />
-                                <ColumnDefinition Width="1.1*" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
-                                    <StackPanel Orientation="Horizontal">
-                                        <local:BatteryGlyph x:Name="BatteryMark" Width="68" Height="36" VerticalAlignment="Center"
-                                                            AutomationProperties.Name="{local:Translate Text=&quot;Battery level&quot;}" />
-                                        <TextBlock Text="{Binding BatteryText}" Style="{StaticResource MetricValue}"
-                                                   FontSize="36" Margin="12,0,0,0" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </Viewbox>
-                                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
-                                    <Run Text="{Binding TimeLeftText, Mode=OneWay}" FontWeight="SemiBold" />
-                                    <Run Text="{Binding TimeLeftDetailText, Mode=OneWay}" />
-                                </TextBlock>
-                                <TextBlock Text="{Binding BatteryDetailText}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                            <Border Grid.Column="1" BorderThickness="1,0" BorderBrush="{DynamicResource BorderBrush}" Padding="20,0">
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="{local:Translate Text=&quot;Live power&quot;}" Style="{StaticResource MetricLabel}" />
-                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,5,0,0">
-                                        <TextBlock Text="{Binding PowerText}" Style="{StaticResource MetricValue}"
-                                                   Foreground="{Binding PowerBrush}" />
-                                    </Viewbox>
-                                    <TextBlock Text="{Binding PowerDetailText}" Style="{StaticResource SubtleText}"
-                                               Margin="0,4,0,0" MaxHeight="51" TextTrimming="CharacterEllipsis" ToolTip="{Binding PowerDetailText}" />
+                    <Grid Margin="0,8,0,14">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="1.15*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="10,0" Background="Transparent" ToolTip="{Binding BatteryDetailText}">
+                            <Viewbox Height="52" StretchDirection="DownOnly" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <local:BatteryGlyph x:Name="BatteryMark" Width="60" Height="32" VerticalAlignment="Center"
+                                                        AutomationProperties.Name="{local:Translate Text=&quot;Battery level&quot;}" />
+                                    <TextBlock Text="{Binding BatteryText}" Style="{StaticResource MetricValue}" FontSize="42"
+                                               AutomationProperties.HelpText="{Binding BatteryDetailText}" Margin="10,0,0,0" />
                                 </StackPanel>
-                            </Border>
-                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0">
-                                <TextBlock Text="{local:Translate Text=Today}" Style="{StaticResource MetricLabel}" />
-                                <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="0,5,0,0">
-                                    <TextBlock Text="{Binding TodayEnergyText}" Style="{StaticResource MetricValue}" />
-                                </Viewbox>
-                                <TextBlock Text="{Binding TodayDetailText}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </Grid>
-                    </Border>
+                            </Viewbox>
+                            <TextBlock Text="{Binding TimeLeftText}" Style="{StaticResource MetricLabel}" />
+                        </StackPanel>
+                        <StackPanel x:Name="PowerMetric" Grid.Column="1" Margin="10,0" Background="Transparent" ToolTip="{Binding PowerDetailText}">
+                            <Viewbox Height="52" StretchDirection="DownOnly" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image x:Name="PowerMark" Style="{StaticResource Aniterial}" Tag="/Aniterial/Bolt.png" Width="40" Height="40"
+                                           Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding PowerText}" Style="{StaticResource MetricValue}"
+                                               AutomationProperties.HelpText="{Binding PowerDetailText}" Foreground="{Binding PowerBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Viewbox>
+                            <TextBlock Text="{local:Translate Text=&quot;Live power&quot;}" Style="{StaticResource MetricLabel}" />
+                        </StackPanel>
+                        <StackPanel x:Name="TodayMetric" Grid.Column="2" Margin="10,0" Background="Transparent" ToolTip="{Binding TodayDetailText}">
+                            <Viewbox Height="52" StretchDirection="DownOnly" HorizontalAlignment="Center">
+                                <StackPanel Orientation="Horizontal">
+                                    <Image x:Name="TodayMark" Style="{StaticResource Aniterial}" Tag="/Aniterial/mi_bar_chart.png" Width="40" Height="40"
+                                           Margin="0,0,10,0" />
+                                    <TextBlock Text="{Binding TodayEnergyText}" Style="{StaticResource MetricValue}"
+                                               AutomationProperties.HelpText="{Binding TodayDetailText}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Viewbox>
+                            <TextBlock Text="{local:Translate Text=&quot;Used today&quot;}" Style="{StaticResource MetricLabel}" />
+                        </StackPanel>
+                    </Grid>
                     <Border Grid.Row="1" Margin="0,16,0,0" Padding="18,14">
                         <Border.Style>
                             <Style TargetType="Border" BasedOn="{StaticResource Card}">
@@ -156,31 +207,24 @@
                             </Grid.RowDefinitions>
                             <DockPanel>
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
-                                    <ComboBox x:Name="ChartModeSelector" Width="134" Margin="0,0,8,0" VerticalAlignment="Center"
+                                    <ComboBox x:Name="ChartModeSelector" Width="112" Margin="0,0,8,0" VerticalAlignment="Center"
                                               SelectedValuePath="Tag" SelectionChanged="ChartModeSelector_SelectionChanged"
                                               AutomationProperties.Name="{local:Translate Text=&quot;Chart interaction mode&quot;}"
                                               ToolTip="{local:Translate Text=&quot;Drag to pan · Select points to measure · wheel to zoom · horizontal scroll / arrow keys to pan&quot;}">
                                         <ComboBoxItem Tag="Pan" Content="{local:Translate Text=Pan}" />
-                                        <ComboBoxItem Tag="Select" Content="{local:Translate Text=&quot;Select points&quot;}" />
+                                        <ComboBoxItem Tag="Select" Content="{local:Translate Text=Select}" />
                                     </ComboBox>
-                                    <Button Padding="0" Width="32" ToolTip="{local:Translate Text=&quot;Zoom out&quot;}" Click="ZoomOut_Click"
-                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom out&quot;}">
-                                        <Path Data="M1,7 L13,7" Width="14" Height="14" Stroke="{DynamicResource TextBrush}"
-                                              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                    </Button>
-                                    <Button Padding="0" Width="32" ToolTip="{local:Translate Text=&quot;Zoom in&quot;}" Click="ZoomIn_Click"
-                                            AutomationProperties.Name="{local:Translate Text=&quot;Zoom in&quot;}">
-                                        <Path Data="M1,7 L13,7 M7,1 L7,13" Width="14" Height="14" Stroke="{DynamicResource TextBrush}"
-                                              StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
-                                    </Button>
-                                    <Button x:Name="FollowButton" Content="{local:Translate Text=&quot;Follow live&quot;}" Padding="10,4" Click="FollowLive_Click" />
-                                    <Button Width="32" Padding="0" Margin="0" Click="OpenMenu_Click"
+                                    <Button x:Name="FollowButton" BorderBrush="Transparent" Padding="10,4" Click="FollowLive_Click" />
+                                    <Button Width="36" Padding="0" Margin="0" Click="OpenMenu_Click" Background="Transparent" BorderBrush="Transparent"
                                             ToolTip="{local:Translate Text=&quot;Chart actions&quot;}"
                                             AutomationProperties.Name="{local:Translate Text=&quot;Chart actions&quot;}">
                                         <Path Fill="{DynamicResource TextBrush}" Data="M1,2 A1.5,1.5 0 1,0 4,2 A1.5,1.5 0 1,0 1,2
                                               M7,2 A1.5,1.5 0 1,0 10,2 A1.5,1.5 0 1,0 7,2 M13,2 A1.5,1.5 0 1,0 16,2 A1.5,1.5 0 1,0 13,2" />
                                         <Button.ContextMenu>
                                             <ContextMenu Background="{DynamicResource CardBrush}" Foreground="{DynamicResource TextBrush}">
+                                                <MenuItem Header="{local:Translate Text=&quot;Zoom in&quot;}" Click="ZoomIn_Click" />
+                                                <MenuItem Header="{local:Translate Text=&quot;Zoom out&quot;}" Click="ZoomOut_Click" />
+                                                <Separator />
                                                 <MenuItem x:Name="EarlierMenuItem" Header="{local:Translate Text=&quot;← Earlier&quot;}" InputGestureText="←" Click="Earlier_Click" />
                                                 <MenuItem x:Name="LaterMenuItem" Header="{local:Translate Text=&quot;Later →&quot;}" InputGestureText="→" Click="Later_Click" />
                                                 <Separator />
@@ -192,10 +236,7 @@
                                     </Button>
                                 </StackPanel>
                                 <StackPanel Margin="0,0,12,0" VerticalAlignment="Center">
-                                    <TextBlock Text="{local:Translate Text=&quot;Power &amp; battery · today&quot;}"
-                                               Style="{StaticResource SectionTitle}" TextWrapping="Wrap"
-                                               ToolTip="{local:Translate Text=&quot;Power: + discharge / − charging · blue dashed line: battery %&quot;}" />
-                                    <WrapPanel>
+                                    <WrapPanel ToolTip="{local:Translate Text=&quot;Power: + discharge / − charging · blue dashed line: battery %&quot;}">
                                         <StackPanel Orientation="Horizontal" Margin="0,5,14,0">
                                             <Line X2="22" Y1="2" Y2="2" Height="4" VerticalAlignment="Center"
                                                   Stroke="{DynamicResource ChartPowerBrush}" StrokeThickness="2.2" />
@@ -217,14 +258,55 @@
                                               AutomationProperties.Name="{local:Translate Text=&quot;Power &amp; battery · today&quot;}"
                                               AutomationProperties.HelpText="{local:Translate Text=&quot;Power: + discharge / − charging · blue dashed line: battery %&quot;}" />
                             <StackPanel Grid.Row="2">
-                                <TextBlock x:Name="ChartRange" Style="{StaticResource SubtleText}" />
-                                <TextBlock x:Name="SelectionSummary" Text="{local:Translate Text=&quot;No selection&quot;}"
-                                           Style="{StaticResource SubtleText}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                           ToolTip="{local:Translate Text=&quot;Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration.&quot;}" />
-                                <Expander Header="{local:Translate Text=&quot;Selection analysis&quot;}" Foreground="{DynamicResource TextBrush}" Margin="0,8,0,0">
-                                    <StackPanel Margin="0,6,0,0">
-                                        <TextBlock Text="{local:Translate Text=&quot;Choose Select points and drag, or enter two times to calculate a range.&quot;}"
-                                                   Style="{StaticResource SubtleText}" Margin="0,0,0,10" />
+                                <Border x:Name="SelectionResults" Visibility="Collapsed" Padding="8,12" Margin="0,0,0,8"
+                                        CornerRadius="12" Background="{DynamicResource CardAltBrush}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Background="Transparent" BorderBrush="Transparent" Width="32"
+                                                Padding="0" Click="ClearSelection_Click" ToolTip="{local:Translate Text=&quot;Clear selection&quot;}"
+                                                AutomationProperties.Name="{local:Translate Text=&quot;Clear selection&quot;}">
+                                            <Path Data="M1 1 L13 13 M1 13 L13 1" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+                                        </Button>
+                                        <UniformGrid Columns="4">
+                                            <StackPanel>
+                                                <TextBlock Text="{local:Translate Text=&quot;Duration&quot;}" Style="{StaticResource SubtleText}" TextAlignment="Center" />
+                                                <Viewbox Height="24" StretchDirection="DownOnly" Margin="0,3,0,0">
+                                                    <TextBlock x:Name="SelectionDuration" Style="{StaticResource SectionTitle}" FontSize="17" />
+                                                </Viewbox>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{local:Translate Text=&quot;Net energy&quot;}" Style="{StaticResource SubtleText}" TextAlignment="Center" />
+                                                <Viewbox Height="24" StretchDirection="DownOnly" Margin="0,3,0,0">
+                                                    <TextBlock x:Name="SelectionNet" Style="{StaticResource SectionTitle}" FontSize="17" />
+                                                </Viewbox>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{local:Translate Text=&quot;Average power&quot;}" Style="{StaticResource SubtleText}" TextAlignment="Center" />
+                                                <Viewbox Height="24" StretchDirection="DownOnly" Margin="0,3,0,0">
+                                                    <TextBlock x:Name="SelectionAverage" Style="{StaticResource SectionTitle}" FontSize="17" />
+                                                </Viewbox>
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock Text="{local:Translate Text=&quot;Coverage&quot;}" Style="{StaticResource SubtleText}" TextAlignment="Center" />
+                                                <Viewbox Height="24" StretchDirection="DownOnly" Margin="0,3,0,0">
+                                                    <TextBlock x:Name="SelectionCoverage" Style="{StaticResource SectionTitle}" FontSize="17" />
+                                                </Viewbox>
+                                            </StackPanel>
+                                        </UniformGrid>
+                                    </DockPanel>
+                                </Border>
+                                <Expander Foreground="{DynamicResource TextBrush}" Background="{DynamicResource CardAltBrush}"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;Selection analysis&quot;}">
+                                    <Expander.Header>
+                                        <DockPanel Margin="10,0">
+                                            <TextBlock x:Name="ChartRange" DockPanel.Dock="Right" Margin="0,0,12,0"
+                                                       Style="{StaticResource SubtleText}" FontWeight="Normal" VerticalAlignment="Center" />
+                                            <Path x:Name="RangeMark" Width="18" Height="18" Stretch="Uniform" Stroke="{DynamicResource BlueBrush}"
+                                                  StrokeLineJoin="Round" StrokeThickness="1.6" Margin="0,0,8,0" />
+                                            <TextBlock Text="{local:Translate Text=&quot;Selection analysis&quot;}" />
+                                        </DockPanel>
+                                    </Expander.Header>
+                                    <StackPanel Margin="0,10,0,0">
                                         <WrapPanel>
                                             <StackPanel Orientation="Horizontal" Margin="0,0,16,0">
                                                 <Label Content="{local:Translate Text=From}" Target="{Binding ElementName=SelectionStart}"
@@ -245,6 +327,8 @@
                                         <TextBlock x:Name="SelectionValidation" Style="{StaticResource SubtleText}"
                                                    Foreground="{DynamicResource RedBrush}" Margin="0,6,0,0" Visibility="Collapsed"
                                                    AutomationProperties.LiveSetting="Polite" />
+                                        <TextBlock x:Name="SelectionSummary" Style="{StaticResource SubtleText}" Margin="0,10,0,0"
+                                                   ToolTip="{local:Translate Text=&quot;Range estimates use recorded power rates; missing readings and sleep gaps are excluded. Ledger totals also use capacity calibration.&quot;}" />
                                     </StackPanel>
                                 </Expander>
                             </StackPanel>
@@ -253,53 +337,107 @@
                 </Grid>
             </ScrollViewer>
 
-            <Border Grid.Row="1" x:Name="ApplicationsPage" Style="{StaticResource Card}">
+            <Border Grid.Row="1" x:Name="ApplicationsPage" VerticalAlignment="Top" Style="{StaticResource Card}">
+                <Border.Resources>
+                    <Style x:Key="AppNumber" TargetType="TextBlock">
+                        <Setter Property="TextAlignment" Value="Right" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                    <Style x:Key="AppAmount" TargetType="TextBlock" BasedOn="{StaticResource AppNumber}">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                    </Style>
+                    <Style x:Key="AppBattery" TargetType="TextBlock" BasedOn="{StaticResource AppNumber}">
+                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                    </Style>
+                    <Style x:Key="AppNumberHeader" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                        <Setter Property="HorizontalContentAlignment" Value="Right" />
+                    </Style>
+                </Border.Resources>
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <DockPanel Margin="0,0,0,10">
+                    <DockPanel Margin="0,0,0,16">
                         <CheckBox DockPanel.Dock="Right" Style="{StaticResource GroupCheckBox}" Margin="16,0,0,0"
                                   VerticalAlignment="Center" Content="{local:Translate Text=&quot;Group by category&quot;}"
-                                  IsChecked="{Binding GroupByCategory}" />
-                        <StackPanel>
-                            <TextBlock Text="{local:Translate Text=&quot;Apps today&quot;}" Style="{StaticResource SectionTitle}" />
-                            <TextBlock Text="{local:Translate Text=&quot;Shares use all recorded CPU time. A dash means no energy estimate.&quot;}"
-                                       Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                                  Visibility="{Binding HasItems, ElementName=AppsGrid, Converter={StaticResource VisibleIf}}"
+                                  Click="GroupApps_Click" IsChecked="{Binding GroupByCategory}" />
+                        <StackPanel x:Name="AppsHeading" Orientation="Horizontal" HorizontalAlignment="Left" Background="Transparent"
+                                    ToolTip="{Binding EnergyNote}" AutomationProperties.HelpText="{Binding EnergyNote}">
+                            <Image x:Name="AppsMark" Style="{StaticResource Aniterial}" Tag="/Aniterial/mi_pie_chart.png" Width="24" Height="24"
+                                   Margin="0,0,9,0" />
+                            <TextBlock Text="{local:Translate Text=&quot;Estimated energy today&quot;}" Style="{StaticResource SectionTitle}" VerticalAlignment="Center" />
                         </StackPanel>
                     </DockPanel>
-                    <DataGrid x:Name="AppsGrid" RowHeight="52"
-                              Grid.Row="1"
-                              Margin="0,8,0,0"
-                              ItemsSource="{Binding Apps}">
-                        <DataGrid.RowStyle>
-                            <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
-                                <Setter Property="ToolTip" Value="{Binding Details}" />
-                            </Style>
-                        </DataGrid.RowStyle>
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;App / category&quot;}" Binding="{Binding Name}" Width="*" MinWidth="200" />
-                            <DataGridTemplateColumn Header="{local:Translate Text=&quot;CPU time · share&quot;}" Width="1.1*" MinWidth="162" SortMemberPath="Share">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Margin="0,0,16,0">
-                                            <TextBlock Text="{Binding Cpu}" />
-                                            <Border Height="4" Background="{DynamicResource BorderBrush}" CornerRadius="2" Margin="0,6,0,0">
-                                                <Border Background="{DynamicResource BlueBrush}" CornerRadius="2">
-                                                    <Border.RenderTransform>
-                                                        <ScaleTransform ScaleX="{Binding Share}" />
-                                                    </Border.RenderTransform>
-                                                </Border>
-                                            </Border>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;Est. energy&quot;}" Binding="{Binding Energy}" Width="1.1*" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <Button Grid.Row="1" Content="{local:Translate Text=&quot;Turn on app recording in Settings to see usage here.&quot;}"
+                    <DockPanel Grid.Row="1" SizeChanged="AppLayoutChanged">
+                        <Viewbox x:Name="EnergyChart" Margin="0,12,22,0" VerticalAlignment="Center">
+                            <Viewbox.Style>
+                                <Style TargetType="Viewbox">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding EnergySlices.Count}" Value="0">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Viewbox.Style>
+                            <Grid Width="144" Height="144" Background="Transparent" MouseMove="PieMoved" MouseLeave="PieLeft">
+                                <ItemsControl x:Name="PieSectors" ItemsSource="{Binding EnergySlices}" IsHitTestVisible="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><Grid /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Path Data="{Binding Path}" Fill="{Binding Color}" Stroke="{DynamicResource CardBrush}"
+                                                  StrokeThickness="1" AutomationProperties.Name="{Binding Description}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <StackPanel Width="84" VerticalAlignment="Center" IsHitTestVisible="False">
+                                    <TextBlock x:Name="SliceName" TextAlignment="Center" FontSize="9" Foreground="{DynamicResource MutedBrush}"
+                                               TextTrimming="CharacterEllipsis" Visibility="Collapsed" Margin="0,0,0,2" />
+                                    <Viewbox StretchDirection="DownOnly">
+                                        <TextBlock x:Name="PieAmount" Text="{Binding EnergyTotal}" FontSize="15" FontWeight="SemiBold" />
+                                    </Viewbox>
+                                    <TextBlock x:Name="SliceShare" TextAlignment="Center" FontSize="10" FontWeight="SemiBold"
+                                               Visibility="Collapsed" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Grid>
+                        </Viewbox>
+                        <DataGrid x:Name="AppsGrid" VerticalAlignment="Center" RowHeight="50" ItemsSource="{Binding Apps}"
+                                  Visibility="{Binding HasItems, RelativeSource={RelativeSource Self}, Converter={StaticResource VisibleIf}}">
+                            <DataGrid.RowStyle>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="ToolTip" Value="{Binding Details}" />
+                                    <Setter Property="AutomationProperties.HelpText" Value="{Binding Details}" />
+                                </Style>
+                            </DataGrid.RowStyle>
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn x:Name="AppNameColumn" Width="*" MinWidth="132" SortMemberPath="Name"
+                                                        ClipboardContentBinding="{Binding Name}">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <Ellipse Width="10" Height="10" Fill="{Binding Color}" Margin="0,0,10,0" />
+                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn x:Name="CpuColumn" Header="{local:Translate Text=&quot;CPU time · share&quot;}" Visibility="Collapsed"
+                                                    Binding="{Binding Cpu}" SortMemberPath="CpuShare" Width="*" ElementStyle="{StaticResource AppNumber}"
+                                                    HeaderStyle="{StaticResource AppNumberHeader}" />
+                                <DataGridTextColumn x:Name="EnergyColumn" Header="{local:Translate Text=&quot;Est. energy&quot;}" Binding="{Binding Energy}"
+                                                    Width="94" SortMemberPath="Wh" ElementStyle="{StaticResource AppAmount}" HeaderStyle="{StaticResource AppNumberHeader}" />
+                                <DataGridTextColumn x:Name="BatteryColumn" Header="{local:Translate Text=&quot;Battery equiv.&quot;}" Binding="{Binding BatteryLabel}"
+                                                    SortMemberPath="BatteryFraction" Width="104" ElementStyle="{StaticResource AppBattery}" HeaderStyle="{StaticResource AppNumberHeader}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </DockPanel>
+                    <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;Recording is off&quot;}"
+                               Visibility="{Binding Visibility, ElementName=RecordingSettingsButton}" Margin="0,70,0,128"
+                               Style="{StaticResource SubtleText}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Button x:Name="RecordingSettingsButton" Grid.Row="1" Content="{local:Translate Text=&quot;Open Settings&quot;}"
                             HorizontalAlignment="Center" VerticalAlignment="Center" Click="Settings_Click">
                         <Button.Style>
                             <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -316,7 +454,7 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                    <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;Waiting for app usage data&quot;}"
+                    <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;Waiting for app usage data&quot;}" Margin="0,80"
                                HorizontalAlignment="Center" VerticalAlignment="Center">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
@@ -336,144 +474,260 @@
                 </Grid>
             </Border>
 
-            <Border Grid.Row="1" x:Name="SessionsPage" Style="{StaticResource Card}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition MaxHeight="300">
-                            <RowDefinition.Style>
-                                <Style TargetType="RowDefinition">
-                                    <Setter Property="Height" Value="Auto" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ElementName=HistoryExpander, Path=IsExpanded}" Value="True">
-                                            <Setter Property="Height" Value="*" />
-                                            <Setter Property="MinHeight" Value="142" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding HistoryDays.Count}" Value="0">
-                                            <Setter Property="Height" Value="Auto" />
-                                            <Setter Property="MinHeight" Value="0" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
+            <Border Grid.Row="1" x:Name="SessionsPage" Style="{StaticResource Card}" VerticalAlignment="Top">
+                <Border.Resources>
+                    <Style x:Key="Records" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                        <Setter Property="CanUserSortColumns" Value="False" />
+                        <Setter Property="CanUserReorderColumns" Value="False" />
+                        <Setter Property="FontSize" Value="14" />
+                        <Setter Property="RowStyle">
+                            <Setter.Value>
+                                <Style TargetType="DataGridRow" BasedOn="{StaticResource {x:Type DataGridRow}}">
+                                    <Setter Property="ToolTip" Value="{Binding Details}" />
+                                    <Setter Property="AutomationProperties.HelpText" Value="{Binding Details}" />
                                 </Style>
-                            </RowDefinition.Style>
-                        </RowDefinition>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <StackPanel Margin="0,0,0,10">
-                        <TextBlock Text="{Binding HistoryHeading}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
-                        <TextBlock Text="{Binding HistoryDetails}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                        <TextBlock Text="{Binding HistoryInsight}" TextWrapping="Wrap" Margin="0,6,0,0">
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="HasItems" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                    <Style x:Key="NumberHeading" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+                        <Setter Property="HorizontalContentAlignment" Value="Right" />
+                    </Style>
+                    <Style x:Key="RecordNumber" TargetType="TextBlock">
+                        <Setter Property="TextAlignment" Value="Right" />
+                        <Setter Property="TextWrapping" Value="Wrap" />
+                    </Style>
+                    <Style x:Key="RecordAverage" TargetType="TextBlock" BasedOn="{StaticResource RecordNumber}">
+                        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                    </Style>
+                    <Style x:Key="RecordEnergy" TargetType="TextBlock" BasedOn="{StaticResource RecordNumber}">
+                        <Setter Property="FontWeight" Value="SemiBold" />
+                        <Setter Property="FontSize" Value="16" />
+                    </Style>
+                </Border.Resources>
+                <Grid>
+                    <Grid Visibility="{Binding IsChecked, ElementName=TodayPeriod, Converter={StaticResource VisibleIf}}" IsVisibleChanged="PeriodChanged">
+                        <DataGrid x:Name="SessionsGrid" Style="{StaticResource Records}" RowHeight="64" ItemsSource="{Binding Sessions}">
+                            <DataGrid.Columns>
+                                <DataGridTemplateColumn Header="{local:Translate Text=Period}" Width="1.55*" MinWidth="168">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <DockPanel>
+                                                <Image Style="{StaticResource HoverIcon}" Tag="{Binding IconPath}" Width="28" Height="28" Margin="0,0,12,0" />
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding State}" FontWeight="SemiBold" />
+                                                    <TextBlock Text="{Binding Interval}" Style="{StaticResource SubtleText}" Margin="0,3,0,0" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Translate Text=&quot;Duration&quot;}" Binding="{Binding Duration}" Width="1.1*"
+                                                    HeaderStyle="{StaticResource NumberHeading}" ElementStyle="{StaticResource RecordNumber}" />
+                                <DataGridTemplateColumn Header="{local:Translate Text=&quot;Battery level&quot;}" HeaderStyle="{StaticResource NumberHeading}" Width="1.2*" MinWidth="118">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Grid Style="{StaticResource LedgerRow}" x:Name="Row" HorizontalAlignment="Right">
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Battery}" Foreground="{DynamicResource TextBrush}" TextAlignment="Right" />
+                                                    <Border Width="100" Height="4" CornerRadius="2" Background="{DynamicResource ButtonBrush}" Margin="0,6,0,0">
+                                                        <Border.Style>
+                                                            <Style TargetType="Border">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding EndLevel}" Value="{x:Null}">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Border.Style>
+                                                        <Border HorizontalAlignment="Left" Width="{Binding EndLevel, TargetNullValue=0}" Height="4" CornerRadius="2"
+                                                                Background="{Binding Path=(TextElement.Foreground), ElementName=Row}" />
+                                                    </Border>
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="{local:Translate Text=&quot;Avg. (W)&quot;}" Binding="{Binding Average}" Width="1*"
+                                                    HeaderStyle="{StaticResource NumberHeading}" ElementStyle="{StaticResource RecordAverage}" />
+                                <DataGridTextColumn Header="{local:Translate Text=&quot;Net (Wh)&quot;}" Binding="{Binding Energy}" Width="1*"
+                                                    HeaderStyle="{StaticResource NumberHeading}" ElementStyle="{StaticResource RecordEnergy}" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Grid.Row="1" Text="{local:Translate Text=&quot;No sessions recorded today&quot;}" Margin="8,0">
                             <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HistoryInsight}" Value="">
+                                        <DataTrigger Binding="{Binding ElementName=SessionsGrid, Path=HasItems}" Value="True">
                                             <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding HistoryInsight}" Value="{x:Null}">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding IsStandbyElevated}" Value="True">
-                                            <Setter Property="Foreground" Value="{DynamicResource OrangeBrush}" />
-                                            <Setter Property="FontWeight" Value="SemiBold" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
-                    </StackPanel>
-                    <Expander Grid.Row="1" x:Name="HistoryExpander"
-                              Header="{local:Translate Text=&quot;30-day history&quot;}" Foreground="{DynamicResource TextBrush}"
-                              HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-                        <Grid Margin="0,6,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="*" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <TextBlock Text="{local:Translate Text=&quot;No recorded days yet.&quot;}" HorizontalAlignment="Center">
+                    </Grid>
+                    <ScrollViewer Visibility="{Binding IsChecked, ElementName=MonthPeriod, Converter={StaticResource VisibleIf}}" IsVisibleChanged="PeriodChanged"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel>
+                            <StackPanel Visibility="{Binding HasItems, ElementName=DayBars, Converter={StaticResource VisibleIf}}">
+                                <Grid Margin="0,0,0,22">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.35*" />
+                                        <ColumnDefinition Width="1*" />
+                                        <ColumnDefinition Width="1.2*" />
+                                        <ColumnDefinition Width="1*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding SelectedDay.Caption}" Style="{StaticResource SubtleText}" />
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding SelectedDay.Used}" FontWeight="SemiBold" FontSize="30" Margin="0,3,0,0" />
+                                        </Viewbox>
+                                    </StackPanel>
+                                    <DockPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Image Style="{StaticResource HoverIcon}" Tag="/Aniterial/Monitor.png" Width="30" Height="30" Margin="0,0,9,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{local:Translate Text=&quot;Active&quot;}" Style="{StaticResource SubtleText}" />
+                                            <TextBlock Text="{Binding SelectedDay.Active}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Image Style="{StaticResource HoverIcon}" Tag="/Aniterial/Moon.png" Width="30" Height="30" Margin="0,0,9,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{local:Translate Text=&quot;Sleep / gaps&quot;}" Style="{StaticResource SubtleText}" />
+                                            <TextBlock Text="{Binding SelectedDay.Gaps}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <DockPanel Grid.Column="3" VerticalAlignment="Center" Margin="10,0,0,0">
+                                        <Image Style="{StaticResource HoverIcon}" Tag="/Aniterial/Bolt.png" Width="30" Height="30" Margin="0,0,9,0" />
+                                        <StackPanel>
+                                            <TextBlock Text="{local:Translate Text=&quot;Gap avg.&quot;}" Style="{StaticResource SubtleText}" />
+                                            <TextBlock Text="{Binding SelectedDay.Average}" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Height="1" VerticalAlignment="Top" Margin="0,8,0,0" Background="{DynamicResource ChartGridBrush}" />
+                                    <Border Height="1" VerticalAlignment="Top" Margin="0,90,0,0" Background="{DynamicResource ChartGridBrush}" />
+                                    <Border Height="1" VerticalAlignment="Top" Margin="0,172,0,0" Background="{DynamicResource ChartGridBrush}" />
+                                    <Grid Grid.Column="1" Margin="10,0,0,0" TextElement.FontSize="12" TextElement.Foreground="{DynamicResource MutedBrush}">
+                                        <TextBlock VerticalAlignment="Top" TextAlignment="Right" Text="{Binding HistoryPeak, StringFormat={}{0:0.##}}" />
+                                        <TextBlock VerticalAlignment="Top" TextAlignment="Right" Text="{Binding HistoryMid, StringFormat={}{0:0.##}}" Margin="0,82,0,0" />
+                                        <TextBlock VerticalAlignment="Top" TextAlignment="Right" Text="0" Margin="0,164,0,0" />
+                                    </Grid>
+                                    <ListBox x:Name="DayBars" ItemsSource="{Binding HistoryDays}" SelectedItem="{Binding SelectedDay, Mode=TwoWay}"
+                                             Background="Transparent" BorderThickness="0" Padding="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                             ScrollViewer.VerticalScrollBarVisibility="Disabled" AutomationProperties.Name="{local:Translate Text=&quot;30-day history&quot;}">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="ToolTip" Value="{Binding Details}" />
+                                                <Setter Property="AutomationProperties.Name" Value="{Binding Details}" />
+                                                <Setter Property="IsEnabled" Value="{Binding Recorded}" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <StackPanel Background="Transparent" Cursor="Hand">
+                                                                <Grid Height="164" Margin="0,8,0,9">
+                                                                    <Border x:Name="Bar" VerticalAlignment="Bottom" CornerRadius="5,5,1,1" Margin="3,0"
+                                                                            MaxWidth="42" Height="{Binding Height}" Background="{DynamicResource BlueBrush}" Opacity="0.45" />
+                                                                </Grid>
+                                                                <TextBlock Text="{Binding Tick}" TextAlignment="Center" FontSize="12" Foreground="{DynamicResource MutedBrush}" />
+                                                            </StackPanel>
+                                                            <ControlTemplate.Triggers>
+                                                                <DataTrigger Binding="{Binding Partial}" Value="True">
+                                                                    <Setter TargetName="Bar" Property="Background" Value="{DynamicResource OrangeBrush}" />
+                                                                </DataTrigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Bar" Property="Opacity" Value="0.75" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Bar" Property="Opacity" Value="1" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
+                                    </ListBox>
+                                </Grid>
+                            </StackPanel>
+                            <TextBlock Text="{local:Translate Text=&quot;No recorded days yet.&quot;}">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
-                                        <Setter Property="Visibility" Value="Collapsed" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HistoryDays.Count}" Value="0">
-                                                <Setter Property="Visibility" Value="Visible" />
+                                            <DataTrigger Binding="{Binding ElementName=DayBars, Path=HasItems}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
-                            <DataGrid ItemsSource="{Binding HistoryDays}" RowHeight="32" CanUserSortColumns="False"
-                                      AutomationProperties.Name="{local:Translate Text=&quot;30-day history&quot;}">
-                                <DataGrid.Style>
-                                    <Style TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}" Margin="0,22,0,0">
+                                <Border.Style>
+                                    <Style TargetType="Border">
                                         <Style.Triggers>
-                                            <Trigger Property="HasItems" Value="False">
-                                                <Setter Property="Visibility" Value="Collapsed" />
-                                            </Trigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </DataGrid.Style>
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="{local:Translate Text=Date}" Binding="{Binding Date}" Width="*" MinWidth="91" />
-                                    <DataGridTextColumn Header="{local:Translate Text=Used}" Binding="{Binding Used}" Width="*" MinWidth="90" />
-                                    <DataGridTextColumn Header="{local:Translate Text=Active}" Binding="{Binding Active}" Width="*" MinWidth="79" />
-                                    <DataGridTextColumn Header="{local:Translate Text=&quot;Sleep / gaps&quot;}" Binding="{Binding Gaps}" Width="*" MinWidth="94" />
-                                    <DataGridTextColumn Header="{local:Translate Text=&quot;Gap avg.&quot;}" Binding="{Binding Average}" Width="*" MinWidth="78" />
-                                    <DataGridTextColumn Header="{local:Translate Text=Evidence}" Binding="{Binding Evidence}" Width="1.6*" MinWidth="155" />
-                                </DataGrid.Columns>
-                            </DataGrid>
-                            <TextBlock Grid.Row="1" Margin="0,6,0,0"
-                                       Text="{local:Translate Text=&quot;Recorded days only. * Partial total. Gap averages use battery intervals only.&quot;}">
-                                <TextBlock.Style>
-                                    <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding HistoryDays.Count}" Value="0">
+                                            <DataTrigger Binding="{Binding HistoryHeading}" Value="">
                                                 <Setter Property="Visibility" Value="Collapsed" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </TextBlock.Style>
-                            </TextBlock>
-                        </Grid>
-                    </Expander>
-                    <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                            Margin="0,14,0,0" Padding="0,14,0,0">
-                        <TextBlock Text="{local:Translate Text=&quot;Today's ledger&quot;}" Style="{StaticResource SectionTitle}" />
-                    </Border>
-                    <DataGrid x:Name="SessionsGrid"
-                              Grid.Row="3"
-                              Margin="0,8,0,0"
-                              ItemsSource="{Binding Sessions}">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;Start&quot;}" Binding="{Binding Start}" Width="76" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;End&quot;}" Binding="{Binding End}" Width="76" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;State&quot;}" Binding="{Binding State}" Width="*" MinWidth="134" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;Duration&quot;}" Binding="{Binding Duration}" Width="92" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;Battery&quot;}" Binding="{Binding Battery}" Width="106" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;Energy&quot;}" Binding="{Binding Energy}" Width="88" />
-                            <DataGridTextColumn Header="{local:Translate Text=&quot;Avg W&quot;}" Binding="{Binding Average}" Width="76" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                    <TextBlock Grid.Row="3" Text="{local:Translate Text=&quot;No sessions recorded today&quot;}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,36,0,0">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock" BasedOn="{StaticResource SubtleText}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ElementName=SessionsGrid, Path=HasItems}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
+                                </Border.Style>
+                                <Expander x:Name="SleepDetails">
+                                    <Expander.Header>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{Binding SleepLabel}" />
+                                            <TextBlock Text="{local:Translate Text=&quot;High standby drain&quot;}" Margin="14,0,0,0" Foreground="{DynamicResource OrangeBrush}"
+                                                       Visibility="{Binding IsStandbyElevated, Converter={StaticResource VisibleIf}}" />
+                                        </StackPanel>
+                                    </Expander.Header>
+                                    <StackPanel Margin="0,8,0,0">
+                                        <TextBlock Text="{Binding HistoryHeading}" Style="{StaticResource SectionTitle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{Binding HistoryDetails}" Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                                        <TextBlock Text="{Binding HistoryInsight}" TextWrapping="Wrap" Margin="0,6,0,0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HistoryInsight}" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding HistoryInsight}" Value="{x:Null}">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsStandbyElevated}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource OrangeBrush}" />
+                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </Expander>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Border>
 
             <ScrollViewer Grid.Row="1" x:Name="SettingsPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel MaxWidth="660">
-                    <TextBlock Text="{local:Translate Text=Appearance}" Style="{StaticResource SectionTitle}" Margin="4,0,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="18,14">
+                <StackPanel MaxWidth="680">
+                    <StackPanel Orientation="Horizontal" Margin="8,0,0,8">
+                        <Image Style="{StaticResource HoverIcon}" Tag="/Aniterial/mi_tune.png" Width="21" Height="21" Margin="0,0,8,0" />
+                        <TextBlock Text="{local:Translate Text=General}" Style="{StaticResource SettingsSection}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <DockPanel>
                                 <ComboBox x:Name="ThemeSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
@@ -482,61 +736,77 @@
                                           ToolTip="{local:Translate Text=&quot;System follows the Windows app appearance&quot;}" />
                                 <TextBlock Text="{local:Translate Text=Theme}" VerticalAlignment="Center" />
                             </DockPanel>
-                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,12" />
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10" />
                             <DockPanel>
                                 <ComboBox x:Name="LanguageSelector" DockPanel.Dock="Right" Width="180" DisplayMemberPath="Label"
                                           SelectedValuePath="Value" SelectionChanged="LanguageSelector_SelectionChanged"
                                           AutomationProperties.Name="{local:Translate Text=Language}" />
                                 <TextBlock Text="{local:Translate Text=Language}" VerticalAlignment="Center" />
                             </DockPanel>
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10" />
+                            <DockPanel>
+                                <CheckBox x:Name="TrayHoverPreview" DockPanel.Dock="Right" Click="TrayHoverPreview_Click"
+                                          Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;Tray hover preview&quot;}" />
+                                <TextBlock Text="{local:Translate Text=&quot;Tray hover preview&quot;}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10" />
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <CheckBox x:Name="LoginSwitch" Click="LoginSwitch_Click" Style="{StaticResource PreferenceSwitch}"
+                                              AutomationProperties.Name="{local:Translate Text=&quot;Start in tray at login&quot;}" />
+                                    <Button x:Name="AutostartButton" Click="Autostart_Click" Margin="0" />
+                                    <Button x:Name="RemoveStartup" Content="{local:Translate Text=&quot;Disable start at login&quot;}"
+                                            Click="RemoveStartup_Click" Visibility="Collapsed" Margin="0,6,0,0" />
+                                </StackPanel>
+                                <TextBlock Text="{local:Translate Text=&quot;Start in tray at login&quot;}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10" />
+                            <DockPanel>
+                                <ComboBox x:Name="CloseActionSelector" DockPanel.Dock="Right" Width="180"
+                                          DisplayMemberPath="Label" SelectedValuePath="Value" VerticalAlignment="Center"
+                                          SelectionChanged="CloseActionSelector_SelectionChanged"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;When closing the window&quot;}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
+                                    <TextBlock Text="{local:Translate Text=&quot;When closing the window&quot;}" />
+                                    <TextBlock Text="{local:Translate Text=&quot;Quitting stops recording.&quot;}"
+                                               Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock Text="{local:Translate Text=Startup}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="18,14">
-                        <DockPanel>
-                            <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                <CheckBox x:Name="LoginSwitch" Click="LoginSwitch_Click" Style="{StaticResource PreferenceSwitch}"
-                                          AutomationProperties.Name="{local:Translate Text=&quot;Start at login&quot;}" />
-                                <Button x:Name="AutostartButton" Click="Autostart_Click" Margin="0" />
-                                <Button x:Name="RemoveStartup" Content="{local:Translate Text=&quot;Disable start at login&quot;}"
-                                        Click="RemoveStartup_Click" Visibility="Collapsed" Margin="0,6,0,0" />
-                            </StackPanel>
-                            <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-                                <TextBlock Text="{local:Translate Text=&quot;Start at login&quot;}" />
-                                <TextBlock Text="{local:Translate Text=&quot;Start in the tray after signing in.&quot;}"
-                                           Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </DockPanel>
+                    <StackPanel Orientation="Horizontal" Margin="8,22,0,8">
+                        <Image Style="{StaticResource HoverIcon}" Tag="/Aniterial/Bell.png" Width="21" Height="21" Margin="0,0,8,0" />
+                        <TextBlock Text="{local:Translate Text=&quot;Recording and alerts&quot;}" Style="{StaticResource SettingsSection}" />
+                    </StackPanel>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <CheckBox x:Name="StandbyAlerts" DockPanel.Dock="Right" Click="StandbyAlerts_Click"
+                                          Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;Standby drain alerts&quot;}" />
+                                <TextBlock Text="{local:Translate Text=&quot;Standby drain alerts&quot;}" VerticalAlignment="Center" />
+                            </DockPanel>
+                            <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,10" />
+                            <DockPanel>
+                                <CheckBox x:Name="RecordAppUsage" DockPanel.Dock="Right" Click="RecordAppUsage_Click"
+                                          Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
+                                          AutomationProperties.Name="{local:Translate Text=&quot;Record app usage&quot;}" />
+                                <StackPanel Margin="0,0,20,0">
+                                    <TextBlock Text="{local:Translate Text=&quot;Record app usage&quot;}" />
+                                    <TextBlock Text="{local:Translate Text=&quot;App names and CPU time stay on this device.&quot;}"
+                                               Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </StackPanel>
                     </Border>
 
-                    <TextBlock Text="{local:Translate Text=Notifications}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="18,14">
-                        <DockPanel>
-                            <CheckBox x:Name="StandbyAlerts" DockPanel.Dock="Right" Click="StandbyAlerts_Click"
-                                      Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
-                                      AutomationProperties.Name="{local:Translate Text=&quot;Standby drain alerts&quot;}" />
-                            <StackPanel Margin="0,0,20,0">
-                                <TextBlock Text="{local:Translate Text=&quot;Standby drain alerts&quot;}" />
-                                <TextBlock Text="{local:Translate Text=&quot;Show a system notification when a confirmed sleep uses more battery than usual.&quot;}"
-                                           Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-
-                    <TextBlock Text="{local:Translate Text=Privacy}" Style="{StaticResource SectionTitle}" Margin="4,20,0,8" />
-                    <Border Style="{StaticResource Card}" Padding="18,14">
-                        <DockPanel>
-                            <CheckBox x:Name="RecordAppUsage" DockPanel.Dock="Right" Click="RecordAppUsage_Click"
-                                      Style="{StaticResource PreferenceSwitch}" VerticalAlignment="Center"
-                                      AutomationProperties.Name="{local:Translate Text=&quot;Record app usage&quot;}" />
-                            <StackPanel Margin="0,0,20,0">
-                                <TextBlock Text="{local:Translate Text=&quot;Record app usage&quot;}" />
-                                <TextBlock Text="{local:Translate Text=&quot;Store app names and CPU time locally. Energy estimates require supported counters.&quot;}"
-                                           Style="{StaticResource SubtleText}" Margin="0,4,0,0" />
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
+                    <DockPanel Margin="8,16,8,0">
+                        <Button x:Name="CheckUpdates" DockPanel.Dock="Right" Click="CheckUpdates_Click" Margin="12,0,0,0" />
+                        <TextBlock x:Name="UpdateLabel" Style="{StaticResource SubtleText}" TextWrapping="Wrap"
+                                   VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    </DockPanel>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

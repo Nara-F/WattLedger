@@ -128,6 +128,87 @@ public sealed class DashboardDataLoaderTests
         Assert.Null(snapshot.Categories.Last().Wh);
     }
 
+    [Fact]
+    public void Missing_counters_use_only_concurrent_discharge_and_keep_the_ledger_unchanged()
+    {
+        using var fixture = new Fixture();
+        var db = fixture.Service.Database;
+        var start = new DateTimeOffset(DateTime.Today).AddHours(1);
+        db.InsertAppCpuSamples(
+        [
+            new(start, "chrome", 30, 2, 6),
+            new(start, "firefox", 10, 1, 5),
+            new(start.AddMinutes(1), "firefox", 15, 1, 3),
+            new(start.AddMinutes(2), "plugged", 30, 1, 6),
+            new(start.AddMinutes(3), "sleep", 10, 1, 1)
+        ]);
+        var sample = new SampleRecord
+        {
+            Timestamp = start,
+            FullChargeMwh = 50000,
+            DesignMwh = 60000,
+            PowerState = "Battery",
+            IsDischarging = true,
+            DischargeMw = 12000
+        };
+        db.InsertSample(sample);
+        db.InsertSample(sample with { Timestamp = start.AddMinutes(1), FullChargeMwh = null });
+        db.InsertSample(sample with { Timestamp = start.AddMinutes(1.5), DischargeMw = 6000, FullChargeMwh = 0 });
+        db.InsertSample(sample with { Timestamp = start.AddMinutes(2), IsAcOnline = true });
+        db.InsertSample(sample with { Timestamp = start.AddMinutes(3) });
+        db.InsertSample(sample with { Timestamp = start.AddMinutes(4), FullChargeMwh = null });
+        db.UpsertSession(new SessionRecord { Start = start.AddMinutes(3), End = start.AddMinutes(4), Type = "SleepGap" });
+        var result = new DashboardDataLoader(fixture.Service).Load(start.AddMinutes(4));
+        Assert.True(result.UsesBatteryAllocation);
+        var chrome = result.Apps.Single(row => row.Name == "chrome");
+        Assert.Equal(.15, chrome.Wh!.Value, 8);
+        Assert.Equal(.003, chrome.BatteryFraction!.Value, 8);
+        Assert.False(chrome.Partial);
+        var firefox = result.Apps.Single(row => row.Name == "firefox");
+        Assert.Equal(.125, firefox.Wh!.Value, 8);
+        Assert.True(firefox.Partial);
+        Assert.Equal(.0055, result.Categories.Single(row => row.Name == "Browsers").BatteryFraction!.Value, 8);
+        Assert.Null(result.Apps.Single(row => row.Name == "sleep").Wh);
+        Assert.Null(result.Apps.Single(row => row.Name == "plugged").Wh);
+        Assert.Empty(db.GetAppEnergyTotals(start, start.AddMinutes(5)));
+    }
+
+    [Fact]
+    public void Counter_estimates_take_priority_and_pie_uses_all_energy_even_without_battery_capacity()
+    {
+        using var fixture = new Fixture();
+        var start = new DateTimeOffset(DateTime.Today).AddHours(1);
+        fixture.Add(start, 5000);
+        fixture.Add(start.AddSeconds(30), 5000);
+        var db = fixture.Service.Database;
+        db.InsertAppCpuSamples(Enumerable.Range(0, 9).Select(i => new AppCpuSample(start, $"app{i}", 10, 1, 1)).ToArray());
+        db.InsertAppEnergySamples(Enumerable.Range(1, 8).Select(i =>
+            new AppEnergySample(start, $"app{i}", i, 10, "core", AppEnergyAttribution.ModelVersion, 1)).ToArray());
+        var snapshot = new DashboardDataLoader(fixture.Service).Load(start.AddMinutes(1));
+        Assert.False(snapshot.UsesBatteryAllocation);
+        Assert.Null(snapshot.Apps.Single(a => a.Name == "app0").Wh);
+        Assert.All(snapshot.Apps, app => Assert.Equal("—", app.BatteryLabel));
+        var breakdown = AppEnergyChart.Build(snapshot.Apps);
+        var pie = breakdown.Slices;
+        Assert.Equal(6, pie.Count);
+        Assert.Equal("app8", pie[0].Label);
+        Assert.Equal(6, pie[^1].Wh);
+        Assert.Equal(36, pie.Sum(s => s.Wh));
+        Assert.Equal(1, pie.Sum(s => s.Share), 9);
+        Assert.Equal(1, Assert.Single(AppEnergyChart.Build(snapshot.Categories).Slices).Share);
+        Assert.Empty(AppEnergyChart.Build([snapshot.Apps[0] with { Wh = 0 }]).Slices);
+        Assert.Equal(9, breakdown.Rows.Count);
+        Assert.Equal("app8", breakdown.Rows[0].Name);
+        Assert.Equal(pie[0].Color, breakdown.Rows[0].Color);
+        Assert.All(breakdown.Rows.Skip(5).Take(3), row => Assert.Equal(pie[^1].Color, row.Color));
+        Assert.Equal($"{6d / 36:0.0%}", pie[^1].Percentage);
+        Assert.Equal(5, AppEnergyChart.HitTest(pie, 45, 17));
+        Assert.Equal(-1, AppEnergyChart.HitTest(pie, 72, 72));
+        Assert.Equal(-1, AppEnergyChart.HitTest(pie, 0, 0));
+        Assert.Equal("Transparent", breakdown.Rows[8].Color);
+        Assert.Equal("—", breakdown.Rows[8].Energy);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), $"wattledger-dashboard-{Guid.NewGuid():N}");

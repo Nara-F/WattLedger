@@ -383,14 +383,18 @@ internal sealed class PowerChart : Control
         var layout = EnsureLayout();
         // A transparent background makes the complete plot respond to pointer events.
         context.DrawRectangle(Brushes.Transparent, null, new Rect(Bounds.Size));
+        if (_samples.Length == 0)
+        {
+            var empty = Text(AppText.Get("No recorded samples today"), 13);
+            context.DrawText(empty, new Point((Bounds.Width - empty.Width) / 2, (Bounds.Height - empty.Height) / 2));
+            return;
+        }
         for (var i = 0; i <= 5; i++)
         {
             var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / 5;
             context.DrawLine(GridPen, new Point(layout.PlotLeft, y), new Point(layout.PlotRight, y));
         }
         context.DrawLine(ZeroPen, new Point(layout.PlotLeft, layout.ZeroY), new Point(layout.PlotRight, layout.ZeroY));
-        foreach (var tick in layout.TimeTicks)
-            context.DrawLine(GridPen, new Point(tick.X, layout.PlotTop), new Point(tick.X, layout.PlotBottom));
         foreach (var item in _labels) context.DrawText(item.Text, item.Position);
         using (context.PushClip(new Rect(layout.PlotLeft, layout.PlotTop, layout.PlotRight - layout.PlotLeft, layout.PlotBottom - layout.PlotTop)))
         {

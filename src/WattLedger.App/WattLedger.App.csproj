@@ -20,9 +20,19 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Resource Include="../WattLedger.Desktop/Aniterial/*.png" Link="Aniterial/%(Filename)%(Extension)" />
+    <Resource Include="../WattLedger.Desktop/Aniterial/motion/*.png" Link="Aniterial/motion/%(Filename)%(Extension)" />
+    <Compile Include="../WattLedger.Desktop/IconFrames.cs" Link="Shared/IconFrames.cs" />
+    <EmbeddedResource Include="../WattLedger.Desktop/Aniterial/LICENSE.txt" LogicalName="WattLedger.Aniterial.LICENSE.txt" />
+    <None Include="../WattLedger.Desktop/Aniterial/LICENSE.txt" Link="Aniterial/LICENSE.txt" CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <Compile Include="../WattLedger.Desktop/HistoryView.cs" Link="Shared/HistoryView.cs" />
     <Compile Include="../WattLedger.Desktop/TrayStatus.cs" Link="Shared/TrayStatus.cs" />
+    <Compile Include="../WattLedger.Desktop/OverviewReadings.cs" Link="Shared/OverviewReadings.cs" />
     <Compile Include="../WattLedger.Desktop/QuickPreview.cs" Link="Shared/QuickPreview.cs" />
+    <Compile Include="../WattLedger.Desktop/AppEnergyChart.cs" Link="Shared/AppEnergyChart.cs" />
+    <Compile Include="../WattLedger.Desktop/ClosePreference.cs" Link="Shared/ClosePreference.cs" />
+    <Compile Include="../WattLedger.Desktop/UpdateCheck.cs" Link="Shared/UpdateCheck.cs" />
     <Compile Include="../WattLedger.Desktop/RecordingPreference.cs" Link="Shared/RecordingPreference.cs" />
     <Compile Include="../WattLedger.Desktop/DesktopGlyphs.cs" Link="Shared/DesktopGlyphs.cs" />
     <Compile Include="../WattLedger.Desktop/AppText.cs" Link="Shared/AppText.cs" />

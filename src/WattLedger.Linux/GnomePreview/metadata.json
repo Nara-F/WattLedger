@@ -1,0 +1,7 @@
+{
+  "uuid": "tray-preview@wattledger.local",
+  "name": "WattLedger Tray Preview",
+  "description": "Show the live WattLedger reading while hovering over its AppIndicator.",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "version": 1
+}

@@ -67,7 +67,7 @@ touchpad contacts.
 | Single-contact drag, selection and middle/Shift drag | Existing selection/pan behavior |
 
 Zoom and pan continue to use the shared chart bounds, minimum span and follow-live
-state. Zooming pauses following live; End / Follow live restores it. Pinch does not
+state. Zooming pauses following live; End / Resume live restores it. Pinch does not
 extend the existing custom calculation selection. Two contacts do not also pan or
 select the chart.
 

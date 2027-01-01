@@ -1,65 +1,50 @@
 # WattLedger
 
-[English](README.md) · **简体中文** · v0.4.0 · [更新日志](CHANGELOG.md)
+[English](README.md) · **简体中文** · [0.5.0 更新内容](CHANGELOG.md)
 
-**合盖一晚掉了多少电？开视频会议时，电池能撑多久？** WattLedger 在 Windows 和 Linux 笔记本上记录用电情况。打开就开始记录，数据留在本机，无需注册。
+**看看笔记本的电都用在了哪里。** 一场会议用了多少电，昨晚合盖后掉了多少，打开 WattLedger 就能开始记录。支持 Windows 和 Linux，无需注册，账本留在本机。
 
-**[下载 Windows 安装包（x64）](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-setup-win-x64.exe)** · **[下载 Ubuntu / Debian 安装包（x64）](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-linux-x64.deb)** · [所有下载和校验值](https://github.com/Nara-F/WattLedger/releases/latest)
+**[下载 Windows 版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-setup-win-x64.exe)**　·　**[下载 Ubuntu / Debian 版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-linux-x64.deb)**　·　[免安装版与校验值](https://github.com/Nara-F/WattLedger/releases/latest)
 
-## 安装和首次使用
+![概览中的实时功率、电池电量和今日用电，使用示例数据](docs/desktop-overview.png)
 
-**Windows 10 / 11**　双击 `wattledger-setup-win-x64.exe`，点一次 **安装**。安装完成后会自动打开，下次从开始菜单搜索 WattLedger 即可。仅为当前用户安装，无需管理员权限或额外安装 .NET。此安装包未做代码签名，Windows 可能提示发布者未知。
+## 开始记录
 
-**Ubuntu 24.04 / Debian 12、13**　在下载目录打开终端，执行以下命令，然后从应用菜单打开 WattLedger。
+**Windows 10 / 11 · x64**　打开安装包，点击「安装」。安装完成后会自动打开，下次从开始菜单启动。仅为当前用户安装，无需管理员权限。安装包尚未签名，Windows 可能提示发布者未知。也可以[下载免安装版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-desktop-win-x64.zip)，完整解压后运行 `WattLedger.exe`。
+
+**Ubuntu 24.04 / Debian 12、13 · x64**　在下载目录运行以下命令，然后从应用菜单打开 WattLedger。
 
 ```sh
 sudo apt install ./wattledger-linux-x64.deb
 ```
 
-想先试用？下载 [Windows 免安装 ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-desktop-win-x64.zip)，完整解压后运行 `WattLedger.exe`。免安装版也会在本机保存记录。
+拔掉电源，照常使用几分钟。**概览**中的 W 表示此刻耗电有多快，Wh 表示一段时间用了多少电。比如平均功率为 10 W，半小时就会用掉 5 Wh。
 
-### 打开后先看哪里？
+## 一场会议用了多少电？
 
-1. 打开 **概览**。如果界面是英文，按 `Ctrl+,`，在 **Appearance → Language** 里选择 **简体中文**。
-2. 拔掉电源，照常使用几分钟。绿色曲线显示功率，蓝色虚线显示剩余电量。**W** 表示此刻耗电有多快，**Wh** 表示一段时间里用了多少电。例如，平均功率为 10 W 时，半小时会用掉约 5 Wh。
-3. 想看某场会议的耗电量？在图表下方展开 **选区分析**，输入今天的开始和结束时间，按回车。点 **跟随实时** 回到最新读数。
+在**概览**选「取点」，沿曲线拖过会议时段。也可以展开「选区分析」，输入起止时间后按回车。点「恢复实时」回到最新读数。[查看选区示例](docs/selection-analysis.png)
 
-![Windows 概览示例，电池剩余 73%，实时功率 8.45 W，今日用电 16.80 Wh](docs/overview-windows.png)
+## 哪些应用最耗电？
 
-*截图使用示例数据。* [应用用量](docs/applications.png) · [用电记录](docs/history.png) · [快速预览](docs/quick-preview.png)
+在**设置 → 记录与提醒**开启「记录应用用量」。约一分钟后打开**应用用量**，将鼠标移到圆环上查看各应用的耗电和占比。勾选「按类别汇总」可一起看所有浏览器或开发工具。
 
-## 昨晚的待机耗电正常吗？
+应用耗电是估算值，可能包含接电期间的用量。「折合电量」表示这部分能量占满充容量的比例。估算值不会重复计入账本。[查看应用用量](docs/app-usage.png) · [了解估算方法](docs/METHODOLOGY.md#8-application-usage-estimates)
 
-睡前拔掉电源，保持 WattLedger 运行，可最小化或放入托盘。唤醒后打开 **用电记录**，查看睡眠时长、耗电量和平均功率。展开 **近 30 天历史** 可以按天对照。
+## 昨晚待机掉电正常吗？
 
-如果暂时没有比较结果，先看最近一条记录。每次睡眠需要持续至少 1 小时，开始和结束时都用电池供电，有可用的电量读数，且应用观察到了睡眠和唤醒事件。近 30 天内有至少 3 次符合条件的历史记录后，才能判断本次耗电是否异常。仅推断出的采样间隔不参与比较。
+睡前拔掉电源，保持 WattLedger 运行。唤醒后打开**用电记录**，查看最近一次睡眠。近 30 天内有至少 3 次符合条件的历史睡眠后，就能对比这次耗电是否偏高。[了解待机比较](docs/standby-analysis.md)
 
-想在唤醒后收到提醒，可开启 **设置 → 通知 → 待机耗电异常提醒**。唤醒线索能提示电脑为何醒来，无法说明哪个应用在睡眠期间耗电。[了解比较方法](docs/standby-analysis.md)
+在「近 30 天」点选一天查看详情。橙色表示记录不完整，空白表示没有记录。每段记录的电量条显示结束时的剩余电量。[今日账本](docs/ledger-today.png) · [近 30 天](docs/records-month.png)
 
-## 哪些应用用得最多？
+## 日常使用
 
-在 **设置 → 隐私** 开启 **记录应用用量**，等待约一分钟，再打开 **应用用量**。可以按应用查看，也可以选择 **按类别汇总**。
+- **持续记录**　按 `Ctrl+,` 打开设置，在「通用」开启「登录时在托盘启动」。隐藏到托盘后会继续记录，退出应用后停止。Linux 没有托盘时，请最小化窗口。
+- **检查更新**　在[设置底部](docs/settings-linux.png)点击「检查更新」。发现新版后，点「查看新版」打开 GitHub 下载页。先退出应用，再运行新安装包或重复上面的 Linux 安装命令。历史记录和偏好设置会保留。
+- **导出与备份**　在「更多操作」导出今天的数据。要备份完整历史，先打开数据目录，退出所有记录程序，再复制整个目录。
+- **卸载**　在 Windows「设置 → 应用」卸载，或在 Linux 运行 `sudo apt remove wattledger`。卸载会保留你的账本。
 
-条形图表示应用占已记录 CPU 时间的比例。耗电量是估算值，受硬件传感器支持情况影响。看到横线表示该项没有可用读数，仍可比较 CPU 时间。屏幕、显卡等部件的耗电难以分给具体应用。
+记录和分析可离线使用。只有手动检查更新时才会向 GitHub 请求版本信息，不会上传账本。应用用量记录默认关闭，Windows 常规采样仍可能记录前台进程名。分享导出文件前请检查内容。[数据位置与删除方法](docs/PRIVACY.md)
 
-## 常见问题
-
-| 遇到的情况 | 可以这样做 |
-| --- | --- |
-| 想让它每天自动记录 | 开启 **设置 → 启动 → 登录时启动**。退出应用后，停止期间的数据无法补录。 |
-| 曲线停在之前的时间 | 点 **跟随实时**。如果显示“未在记录”，先退出其他正在写入同一账本的程序，再打开 WattLedger。 |
-| 功率为负数 | 表示电池正在充电。放电时为正数。 |
-| Linux 上没有托盘图标 | 保持窗口打开或最小化。若窗口无法打开，可在终端试用 `wattledger-desktop --backend=x11`。[显示兼容性](docs/linux-display-backends.md) |
-| 只想看电量和功率 | 点侧栏的 **快速预览**，按 Esc 关闭小窗。 |
-
-## 导出、更新与卸载
-
-- **导出今天的数据**　打开 **更多操作**，选择 CSV、JSON 或报告。备份完整历史时，先选 **打开数据目录**，退出应用和命令行记录程序，再复制整个数据目录。
-- **更新 Windows 版**　从托盘选择 **退出**，运行新版安装包。旧版 `Install.cmd` 和新版安装包使用同一目录 `%LocalAppData%\Programs\WattLedger`。如果从免安装版切换过来，检查 **设置 → 启动** 里的登录启动项。
-- **卸载**　退出后，在 Windows 的 **设置 → 应用** 中找到 WattLedger 并卸载。Linux 使用 `sudo apt remove wattledger`。卸载会保留历史和偏好设置。
-
-应用不上传记录。应用用量统计默认关闭，Windows 的常规电池采样仍可能记录前台进程名。分享导出文件和诊断内容前，请检查应用名、设备序列号和本机路径。[数据位置与删除方法](docs/PRIVACY.md)
-
-[反馈问题](https://github.com/Nara-F/WattLedger/issues/new/choose) · [图表操作](docs/chart-navigation.md) · [命令行与源码](docs/advanced.md) · [计算方法](docs/METHODOLOGY.md) · [支持的硬件](docs/supported-hardware.md)
+[反馈问题](https://github.com/Nara-F/WattLedger/issues/new/choose) · [图表操作](docs/chart-navigation.md) · [Linux 显示兼容性](docs/linux-display-backends.md) · [支持的硬件](docs/supported-hardware.md) · [命令行与源码](docs/advanced.md)
 
 由 Nara-F 独立维护，基于 [dazi9/WattLedger](https://github.com/dazi9/WattLedger)，沿用 [MIT 许可证](LICENSE)。

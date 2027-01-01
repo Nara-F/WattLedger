@@ -26,15 +26,20 @@ System notifications are off by default. Enabling them shares the last average w
 
 ## Application recording
 
-**Settings → Privacy → Record app usage** is off by default. Enabling it stores per-minute aggregates in the selected local database, including executable names, CPU seconds, process counts, coverage and available energy estimates with their source. Raw process snapshots, command lines and window titles are not stored by this recorder. The preference applies to the desktop for this user, including later launches with a different database. Turning it off flushes the current minute and stops future collection. It does not erase existing rows or change separate foreground-process readings.
+**Settings → Recording and alerts → Record app usage** is off by default. Enabling it stores per-minute aggregates in the selected local database, including executable names, CPU seconds, process counts, coverage and available energy estimates with their source. Raw process snapshots, command lines and window titles are not stored by this recorder. The preference applies to the desktop for this user, including later launches with a different database. Turning it off flushes the current minute and stops future collection. It does not erase existing rows or change separate foreground-process readings.
+
+## Checking for updates
+
+Recording and reports work offline. Choosing **Settings → Check for updates** sends an HTTPS request to `api.github.com/repos/Nara-F/WattLedger/releases/latest`. GitHub receives your IP address and the WattLedger version in the request header. The request contains no ledger entries, device identifiers or app names from your records. There are no scheduled checks.
+
+If a newer stable version is available, **View release** opens its GitHub page in your default browser. You choose whether to download and install it.
 
 ## What it does not do
 
-- No network connections.
 - No accounts, cloud sync, telemetry, analytics, or crash reporting.
 - No kernel driver.
 - No reading of documents, browsing history, or personal files.
-- No uploading of data anywhere.
+- No uploading of battery readings, application records, settings or diagnostics.
 
 On Windows, the optional process context is the **foreground process name** (for example, `msedge`) at each sample. It is stored locally and is not tied to window titles, URLs, or document names. The Linux port does not collect foreground-process information.
 

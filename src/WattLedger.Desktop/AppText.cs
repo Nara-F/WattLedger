@@ -51,6 +51,15 @@ public sealed class AppText : INotifyPropertyChanged
     public static string Format(string english, params object?[] arguments) =>
         arguments.Length == 0 ? Get(english) : string.Format(CultureInfo.CurrentCulture, Get(english), arguments);
 
+    internal static string Duration(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Max(0, seconds));
+        var hours = (int)time.TotalHours;
+        if (hours > 0) return Format("{0}h", hours) + (time.Minutes > 0 ? " " + Format("{0}m", time.Minutes) : "");
+        if (time.Minutes > 0) return Format("{0}m", time.Minutes) + (time.Seconds > 0 ? " " + Format("{0}s", time.Seconds) : "");
+        return Format("{0}s", time.Seconds);
+    }
+
     public static string SessionState(string type) => Get(type switch
     {
         "Battery" => "Battery",

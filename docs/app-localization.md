@@ -1,6 +1,6 @@
 # Application language and compact interface
 
-Both desktop applications support **System / English / 简体中文** in **Settings → Appearance**. Changes apply immediately to labels, chart summaries, session rows, tray menus and application error context. System uses Simplified Chinese for `zh` locales and English otherwise; an untranslated template falls back to English. Operating-system exception details and native file pickers use the language supplied by the OS.
+Both desktop applications support **System / English / 简体中文** in **Settings → General**. Changes apply immediately to labels, chart summaries, session rows, tray menus and application error context. System uses Simplified Chinese for `zh` locales and English otherwise; an untranslated template falls back to English. Operating-system exception details and native file pickers use the language supplied by the OS.
 
 Language and theme share a preferences file:
 
@@ -15,11 +15,11 @@ This is desktop presentation only. Stored session types, CSV/JSON fields, CLI/re
 
 ## Fewer visible controls
 
-The chart toolbar keeps a Pan/Select selector, zoom out/in, Follow live and **More**. The More menu contains Earlier/Later, Fit today, Fit selection and Clear selection. Dragging, scrolling, pinch where supported and keyboard shortcuts remain available.
+The chart toolbar keeps Pan/Select, the live control and **More**. The More menu contains Zoom in/out, Earlier/Later, Fit today, Fit selection and Clear selection. Dragging, scrolling, pinch where supported and keyboard shortcuts remain available.
 
 **Selection analysis** expands the manual From/To inputs and Calculate button. Selection statistics stay visible without opening it. Navigation instructions and the distinction between power-integrated ranges and capacity-calibrated ledger totals remain available as help.
 
-The sidebar separates **Overview**, **Applications** and **Sessions** from **Quick preview**, **Actions** and **Settings**. Actions includes export, settings, the data folder, hide and quit. Settings groups appearance, start at login and application recording. Ctrl+, opens Settings and Escape returns to the previous page.
+The sidebar separates **Overview**, **Applications** and **Sessions** from **Actions** and **Settings**. Actions includes export, settings, the data folder, hide and quit. Settings groups appearance, tray hover preview, startup and closing, notifications and application recording. Ctrl+, opens Settings and Escape returns to the previous page.
 
 ## Focused validation
 

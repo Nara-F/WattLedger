@@ -40,7 +40,7 @@
                 </Setter>
             </Style>
 
-            <!-- Tray, export and chart commands use the same surfaces as the preview. -->
+            <!-- Tray, export and chart commands share menu styles. -->
             <Style TargetType="ContextMenu">
                 <Style.Resources>
                     <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
@@ -119,16 +119,12 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border x:Name="Row" Background="Transparent" CornerRadius="9" Padding="10,0"
+                            <Border x:Name="Row" Background="Transparent" CornerRadius="9" Padding="6,0"
                                     BorderBrush="Transparent" BorderThickness="2">
                                 <DockPanel x:Name="ActionContent" VerticalAlignment="Center">
-                                    <Viewbox x:Name="Glyph" Width="20" Height="20" Margin="0,0,10,0">
-                                        <Canvas Width="24" Height="24">
-                                            <Path Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                                  Stroke="{DynamicResource BlueBrush}" StrokeThickness="1.8"
-                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-                                        </Canvas>
-                                    </Viewbox>
+                                    <Image x:Name="Glyph" Width="26" Height="26" Margin="0,0,10,0" IsHitTestVisible="False"
+                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                           Tag="{TemplateBinding Tag}" Source="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" />
                                     <ContentPresenter x:Name="Caption" VerticalAlignment="Center" />
                                 </DockPanel>
                             </Border>
@@ -162,8 +158,8 @@
                 <Setter Property="Background" Value="{DynamicResource CardBrush}" />
                 <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
                 <Setter Property="BorderThickness" Value="0" />
-                <Setter Property="CornerRadius" Value="12" />
-                <Setter Property="Padding" Value="18" />
+                <Setter Property="CornerRadius" Value="16" />
+                <Setter Property="Padding" Value="22,18" />
             </Style>
 
             <Style x:Key="GroupCheckBox" TargetType="CheckBox">
@@ -239,7 +235,7 @@
             </Style>
 
             <Style x:Key="TitleText" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="24" />
+                <Setter Property="FontSize" Value="26" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             </Style>
@@ -250,16 +246,24 @@
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             </Style>
 
-            <Style x:Key="MetricLabel" TargetType="TextBlock">
-                <Setter Property="FontSize" Value="13" />
+            <Style x:Key="SettingsSection" TargetType="TextBlock">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontSize" Value="14" />
                 <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+            </Style>
+
+            <Style x:Key="MetricLabel" TargetType="TextBlock">
+                <Setter Property="TextAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0,4,0,0" />
+                <Setter Property="FontSize" Value="13" />
                 <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
                 <Setter Property="TextOptions.TextFormattingMode" Value="Ideal" />
             </Style>
 
             <Style x:Key="MetricValue" TargetType="TextBlock">
                 <Setter Property="Typography.NumeralAlignment" Value="Tabular" />
-                <Setter Property="FontSize" Value="28" />
+                <Setter Property="FontSize" Value="34" />
                 <Setter Property="FontWeight" Value="SemiBold" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             </Style>
@@ -374,19 +378,20 @@
             </Style>
 
             <Style TargetType="Expander">
+                <Setter Property="Background" Value="Transparent" />
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Expander">
                             <DockPanel>
-                                <ToggleButton DockPanel.Dock="Top" MinHeight="34" Cursor="Hand"
+                                <ToggleButton DockPanel.Dock="Top" MinHeight="34" Cursor="Hand" Background="{TemplateBinding Background}"
                                               Content="{TemplateBinding Header}" Foreground="{TemplateBinding Foreground}"
                                               FontWeight="SemiBold" FocusVisualStyle="{StaticResource ControlFocus}"
                                               IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                                     <ToggleButton.Template>
                                         <ControlTemplate TargetType="ToggleButton">
-                                            <Border x:Name="HeaderRow" CornerRadius="7" Background="Transparent" Padding="0,4,8,4">
+                                            <Border x:Name="HeaderRow" CornerRadius="10" Background="{TemplateBinding Background}" Padding="0,4,8,4">
                                                 <DockPanel VerticalAlignment="Center">
                                                     <Path x:Name="Arrow" DockPanel.Dock="Right" VerticalAlignment="Center"
                                                           Data="M1,1 L5,5 L9,1" Stroke="{DynamicResource MutedBrush}" StrokeThickness="1.6"

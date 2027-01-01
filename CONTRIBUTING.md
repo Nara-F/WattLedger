@@ -6,7 +6,7 @@ Thanks for helping. WattLedger is a small, focused tool: an energy journal for l
 
 - **No kernel drivers.** Use documented Windows APIs on Windows and standard readable interfaces such as Linux sysfs and logind on Linux.
 - **No administrator requirement** for basic battery readings.
-- **No network / telemetry.** Local-only is a feature.
+- **Keep recording offline.** Only a user-initiated update check may contact GitHub. Never send ledger data or telemetry.
 - **Label estimates.** If a number is modelled rather than measured, say so in the UI and docs.
 - **Keep the core UI-free.** `WattLedger.Core` must not reference WPF.
 

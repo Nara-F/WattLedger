@@ -13,6 +13,7 @@ WattLedger is MIT-licensed. It depends on the following open-source packages. Th
 | Tmds.DBus.Protocol | MIT | Linux logind suspend/resume and desktop tray-host D-Bus integration |
 | System.Management | MIT | Optional WMI brightness query |
 | .NET / WPF | MIT | Runtime and desktop framework |
+| [Aniterial](https://github.com/mizorewww/aniterial) by mizorewww | [MIT](src/WattLedger.Desktop/Aniterial/LICENSE.txt) | Desktop icons for navigation, metrics, application usage, power records and settings. The [SVG originals](src/WattLedger.Desktop/Aniterial/svg) and static PNGs come from the corresponding upstream icons/ directories. The [animation sheets](src/WattLedger.Desktop/Aniterial/motion) are rendered from the original SVG hover rules. |
 | Inter (Ledger Sans subset) | SIL Open Font License 1.1 | Dashboard text and tabular figures |
 | Noto Sans SC (Ledger Han subset) | SIL Open Font License 1.1 | Simplified Chinese interface |
 

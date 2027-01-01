@@ -10,6 +10,11 @@ internal sealed record QuickPreview(string State, string Battery, int? Level, st
     public bool Charging { get; init; }
     public string EstimateDisplay => string.IsNullOrEmpty(Estimate) ? "—" : Estimate;
 
+    public string PanelText => string.Join("\n", new[]
+    {
+        "WattLedger", Level is null && Power == "—" ? "" : $"{Battery}   ·   {Power}", State, Estimate, Updated
+    }.Where(line => line.Length > 0));
+
     public static QuickPreview From(LedgerStatus? status, bool startupFailed = false, bool samplingError = false)
     {
         if (startupFailed || samplingError || status is null)

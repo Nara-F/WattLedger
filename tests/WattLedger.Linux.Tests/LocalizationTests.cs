@@ -90,7 +90,8 @@ public sealed class LocalizationTests
             var numberCulture = CultureInfo.CurrentCulture;
             AppText.SetLanguage(AppLanguage.SimplifiedChinese);
             Dispatcher.UIThread.RunJobs();
-            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "功率与电量 · 今天");
+            Assert.Equal("功率与电量 · 今天", Avalonia.Automation.AutomationProperties.GetName(chart));
+            Assert.Contains(window.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == "功率 (W)");
             Assert.Equal(range, chart.VisibleRange);
             Assert.Equal(selection.Start, chart.Selection!.Start);
             Assert.False(chart.IsFollowingLive);

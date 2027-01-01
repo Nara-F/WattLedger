@@ -26,10 +26,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _batteryText = "—";
     private string _batteryDetailText = "—";
     private string _timeLeftText = "—";
-    private string _timeLeftDetailText = "—";
+    private string _stateDetail = "";
     private string _todayEnergyText = "—";
     private string _todayDetailText = "—";
-    private string _historyHeading = "—";
+    private string _historyHeading = "";
+    private string _sleepLabel = "";
+    private double _scale;
+    private HistoryRow? _selectedDay;
+    public HistoryRow? SelectedDay { get => _selectedDay; set => Set(ref _selectedDay, value); }
+    public string SleepLabel { get => _sleepLabel; private set => Set(ref _sleepLabel, value); }
+    public double HistoryPeak { get => _scale; private set => Set(ref _scale, value); }
+    private double _mid;
+    public double HistoryMid { get => _mid; private set => Set(ref _mid, value); }
     private string _historyDetails = "";
     private string _historyInsight = "";
     private bool _isStandbyElevated;
@@ -76,8 +84,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public event EventHandler? ChartUpdated;
     internal event Action<int?, bool>? BatteryUpdated;
 
-    public ObservableCollection<SessionRow> Sessions { get; } = new();
+    public ObservableCollection<LedgerEntry> Sessions { get; } = new();
 
+    private string _energyNote = "";
+    private string _energyTotal = "";
+    public string EnergyNote { get => _energyNote; private set => Set(ref _energyNote, value); }
+    public string EnergyTotal { get => _energyTotal; private set => Set(ref _energyTotal, value); }
+    public ObservableCollection<AppEnergySlice> EnergySlices { get; } = new();
+
+    private bool _cpuOnly;
+    private string _appsHeader = "";
+    public bool CpuOnly { get => _cpuOnly; private set => Set(ref _cpuOnly, value); }
+    public string AppsHeader { get => _appsHeader; private set => Set(ref _appsHeader, value); }
     public ObservableCollection<AppRow> Apps { get; } = new();
 
     public ObservableCollection<HistoryRow> HistoryDays { get; } = new();
@@ -124,10 +142,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
         private set => Set(ref _timeLeftText, value);
     }
 
-    public string TimeLeftDetailText
+    public string StateDetail
     {
-        get => _timeLeftDetailText;
-        private set => Set(ref _timeLeftDetailText, value);
+        get => _stateDetail;
+        private set => Set(ref _stateDetail, value);
     }
 
     public string TodayEnergyText
@@ -220,36 +238,32 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         _lastSnapshot = snapshot;
         var report = snapshot.Report;
-        TodayEnergyText = $"{report.DischargeWh:0.0} Wh";
+        TodayEnergyText = $"{report.DischargeWh:0.0} Wh" + (report.StandbyEnergyIncomplete ? "*" : "");
         TodayDetailText = HistoryView.Today(report);
 
-        var history = HistoryView.Create(snapshot.History);
+        var history = HistoryView.Create(snapshot.History, snapshot.Assessment);
         HistoryHeading = history.Heading;
         HistoryDetails = history.Details;
         HistoryInsight = StandbyText.Describe(snapshot.Assessment, snapshot.WakeHint);
         IsStandbyElevated = snapshot.Assessment?.IsAnomaly == true;
-        // Keep older rows and the reader's scroll position stable on each live refresh.
+        SleepLabel = history.SleepLabel;
+        HistoryPeak = history.Scale;
+        HistoryMid = history.Scale / 2;
+        var day = SelectedDay == HistoryDays.LastOrDefault() ? null : SelectedDay?.Date;
         for (var i = 0; i < history.Days.Count; i++)
         {
             if (i >= HistoryDays.Count) HistoryDays.Add(history.Days[i]);
             else if (HistoryDays[i] != history.Days[i]) HistoryDays[i] = history.Days[i];
         }
         while (HistoryDays.Count > history.Days.Count) HistoryDays.RemoveAt(HistoryDays.Count - 1);
+        SelectedDay = HistoryDays.FirstOrDefault(d => d.Recorded && d.Date == day) ?? HistoryDays.LastOrDefault();
 
-        Sessions.Clear();
-        foreach (var session in report.Sessions
-                     .Where(s => s.DurationSeconds > 0)
-                     .OrderByDescending(s => s.Start)
-                     .Take(60))
+        var entries = report.Sessions.Where(session => session.DurationSeconds > 0)
+            .OrderByDescending(session => session.Start).Take(60).Select(LedgerEntry.From).ToArray();
+        if (!Sessions.SequenceEqual(entries))
         {
-            Sessions.Add(new SessionRow(
-                session.Start.ToLocalTime().ToString("HH:mm:ss"),
-                session.End.ToLocalTime().ToString("HH:mm:ss"),
-                HistoryView.State(session),
-                ReportBuilder.FormatDuration(session.DurationSeconds),
-                $"{FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)}",
-                session.HasEnergy ? $"{session.EnergyWh:0.00} Wh" : Get("Unavailable"),
-                session.HasEnergy ? $"{session.AverageWatts:0.00} W" : "—"));
+            Sessions.Clear();
+            foreach (var entry in entries) Sessions.Add(entry);
         }
 
         RefreshApps();
@@ -258,10 +272,21 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void RefreshApps()
     {
         if (_lastSnapshot is null) return;
-        Apps.Clear();
-        foreach (var app in GroupByCategory ? _lastSnapshot.Categories : _lastSnapshot.Apps)
+        var rows = GroupByCategory ? _lastSnapshot.Categories : _lastSnapshot.Apps;
+        var breakdown = AppEnergyChart.Build(rows);
+        EnergyNote = _lastSnapshot.EnergyNote;
+        EnergyTotal = breakdown.Total;
+        AppsHeader = Get(GroupByCategory ? "Category" : "Application");
+        CpuOnly = breakdown.CpuOnly;
+        if (!EnergySlices.SequenceEqual(breakdown.Slices))
         {
-            Apps.Add(new AppRow(app.Label, app.Details, app.CpuLabel, app.CpuShare ?? 0, string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy));
+            EnergySlices.Clear();
+            foreach (var slice in breakdown.Slices) EnergySlices.Add(slice);
+        }
+        if (!Apps.SequenceEqual(breakdown.Rows))
+        {
+            Apps.Clear();
+            foreach (var app in breakdown.Rows) Apps.Add(app);
         }
     }
 
@@ -283,94 +308,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void ApplyStatus(LedgerStatus status)
     {
         var battery = status.Battery;
-        var discharge = battery.DischargeWatts
-                        ?? (battery.IsDischarging && status.RecentAverageWatts is > 0 ? status.RecentAverageWatts : null);
-        var charge = battery.ChargeWatts
-                     ?? (battery.IsCharging && status.RecentAverageWatts is < 0 ? -status.RecentAverageWatts : null);
-        var powerEstimated = (battery.IsDischarging && battery.DischargeWatts is null && discharge is not null) ||
-                             (battery.IsCharging && battery.ChargeWatts is null && charge is not null);
-
-        if (battery.IsDischarging && discharge is { } dischargeWatts)
-        {
-            PowerText = $"+{dischargeWatts:0.0} W";
-            PowerBrush = GreenBrush;
-        }
-        else if (battery.IsCharging && charge is { } chargeWattsValue)
-        {
-            PowerText = $"−{chargeWattsValue:0.0} W";
-            PowerBrush = BlueBrush;
-        }
-        else
-        {
-            PowerText = "—";
-            PowerBrush = MutedBrush;
-        }
-
-        PowerDetailText = status.Rapl.PackageWatts is { } package
-            ? $"SoC {package:0.0} W · CPU {QuickPreview.Watts(status.Rapl.CpuWatts)} · GPU {QuickPreview.Watts(status.Rapl.GpuWatts)}"
-            : battery.IsDischarging && discharge is not null ? Get("Battery discharge")
-            : battery.IsCharging && charge is not null ? Get("Battery charging") : Get("Power rate unavailable");
-
-        if (powerEstimated)
-        {
-            PowerDetailText += Get(" · estimated from capacity");
-        }
-
-        BatteryText = FormatPercent(battery.Percent);
+        var readings = OverviewReadings.From(status);
+        PowerText = readings.Power;
+        PowerDetailText = readings.PowerDetail;
+        PowerBrush = battery.IsCharging ? BlueBrush : battery.IsDischarging ? GreenBrush : MutedBrush;
+        BatteryText = readings.Battery;
         BatteryUpdated?.Invoke(battery.Percent, battery.IsCharging);
-
-        var health = battery.HealthPercent is { } h ? Format("{0:0.0}% health", h) : Get("health unknown");
-        if (battery.PercentIsEstimated) health += Get(" · estimated");
-        var cycles = battery.CycleCount is { } c ? Format(" · {0} cycles", c) : "";
-        BatteryDetailText = battery.RemainingCapacityMwh is { } remaining && battery.FullChargeCapacityMwh is { } full
-            ? $"{remaining / 1000.0:0.0} / {full / 1000.0:0.0} Wh · {health}{cycles}"
-            : $"{health}{cycles}";
-
-        if (battery.IsDischarging && status.EstimatedRemainingHours is { } hours)
-        {
-            TimeLeftText = $"{hours:0.0} h";
-            TimeLeftDetailText = status.RecentAverageWatts is { } average
-                ? Format("recent average {0:0.0} W", average)
-                : Get("integrating recent samples");
-        }
-        else if (battery.IsCharging &&
-                 battery.ChargeWatts is { } chargeWatts &&
-                 battery.FullChargeCapacityMwh is { } fullCharge &&
-                 battery.RemainingCapacityMwh is { } remainingCharge &&
-                 chargeWatts > 0.1)
-        {
-            var hoursToFull = (fullCharge - remainingCharge) / 1000.0 / chargeWatts;
-            TimeLeftText = $"{Math.Max(0, hoursToFull):0.0} h";
-            TimeLeftDetailText = Format("estimated to full · charging at {0:0.0} W", chargeWatts);
-        }
-        else
-        {
-            TimeLeftText = battery.IsAcOnline ? Get("AC") : "—";
-            TimeLeftDetailText = battery.IsAcOnline ? Get("plugged in") : Get("waiting for power data");
-        }
-
-        StateText = battery.BatteryCount == 0 ? Get("NO BATTERY")
-            : battery.IsCharging ? Get("CHARGING")
-            : battery.IsDischarging ? Get("ON BATTERY")
-            : battery.IsAcOnline ? Get("AC POWER") : Get("STATE UNKNOWN");
+        BatteryDetailText = readings.BatteryDetail;
+        TimeLeftText = readings.Estimate;
+        StateText = readings.State;
+        StateDetail = readings.StateDetail;
         StateBrush = battery.IsCharging || battery.IsAcOnline ? BlueBrush
             : battery.IsDischarging ? GreenBrush : MutedBrush;
-        StatusText = battery.IsCharging || battery.IsDischarging || battery.IsAcOnline
-            ? Format("Recording locally · last sample {0:HH:mm:ss}", status.Timestamp.ToLocalTime())
-            : Format("State unavailable · session tracking paused · last reading {0:HH:mm:ss}", status.Timestamp.ToLocalTime());
-
-        if (status.BrightnessPercent is { } brightness)
-        {
-            PowerDetailText += Format(" · {0}% brightness", brightness);
-        }
-
-        if (status.ForegroundProcess is { Length: > 0 } process)
-        {
-            PowerDetailText += $" · {process}";
-        }
+        StatusText = readings.Notice;
     }
-
-    private static string FormatPercent(int? percent) => percent is null ? "—" : $"{percent}%";
 
     private static Brush ThemeBrush(string key) =>
         Application.Current?.TryFindResource(key) as Brush ?? Brushes.Gray;
@@ -397,15 +348,3 @@ public sealed class MainViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }
-
-public sealed record SessionRow(
-    string Start,
-    string End,
-    string State,
-    string Duration,
-    string Battery,
-    string Energy,
-    string Average);
-
-public sealed record AppRow(string Name, string Details, string Cpu, double Share, string Energy);
-

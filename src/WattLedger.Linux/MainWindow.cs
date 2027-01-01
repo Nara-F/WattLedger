@@ -12,6 +12,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using WattLedger.Core.Engine;
 using WattLedger.Core.Models;
 using WattLedger.Core.Reporting;
@@ -27,13 +28,12 @@ internal sealed partial class MainWindow : Window
     private readonly Action _shutdown;
     private readonly ReportRefreshGate _reportRefresh = new();
     private readonly DashboardDataLoader _dataLoader;
-    private readonly TextBlock _power = ValueText("—", 28, "GreenBrush");
+    private readonly TextBlock _power = ValueText("—", 34, "GreenBrush");
     private readonly TextBlock _powerDetail = DetailText("Waiting for the first sample");
-    private readonly TextBlock _battery = ValueText("—", 36, "TextBrush");
+    private readonly TextBlock _battery = ValueText("—", 42, "TextBrush");
     private readonly TextBlock _batteryDetail = DetailText("Battery state unavailable");
-    private readonly TextBlock _remaining = ValueText("—", 14, "TextBrush");
-    private readonly TextBlock _remainingDetail = DetailText("Estimated from recent samples");
-    private readonly TextBlock _today = ValueText("0.0 Wh", 28, "TextBrush");
+    private readonly TextBlock _remaining = DetailText("Battery level");
+    private readonly TextBlock _today = ValueText("—", 34, "TextBrush");
     private readonly TextBlock _todayDetail = DetailText("No recorded battery use yet");
     private readonly TextBlock _status = DetailText("Starting local sampler…");
     private readonly TextBlock _platformStatus = DetailText("");
@@ -46,10 +46,38 @@ internal sealed partial class MainWindow : Window
         Background = Brush("BlueBrush"),
         VerticalAlignment = VerticalAlignment.Center
     };
-    private readonly TextBlock _sampleCount = DetailText("No samples yet");
-    private readonly StackPanel _ledgerRows = new() { Spacing = 0 };
+    private readonly StackPanel _ledgerRows = new();
+    private IReadOnlyList<LedgerEntry>? _entries;
     private readonly CheckBox _groupApps = new() { Name = "GroupApps" };
-    private readonly StackPanel _appsRows = new() { Spacing = 0 };
+    private readonly TextBlock _energyTotal = ValueText("", 15, "TextBrush");
+    private readonly TextBlock _sliceName = new()
+    {
+        Name = "SliceName",
+        FontSize = 9,
+        Foreground = Brush("MutedBrush"),
+        TextAlignment = TextAlignment.Center,
+        TextTrimming = TextTrimming.CharacterEllipsis
+    };
+    private readonly TextBlock _sliceShare = ValueText("", 10, "TextBrush");
+    private AppBreakdown? _breakdown;
+    private Point? _piePointer;
+    private int _highlight = -1;
+    private readonly Grid _appData = new() { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
+    private readonly StackPanel _appsEmpty = new() { Spacing = 14, Margin = new Thickness(0, 80), HorizontalAlignment = HorizontalAlignment.Center };
+    private readonly StackPanel _appsTitle = new()
+    {
+        Orientation = Orientation.Horizontal,
+        Spacing = 9,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Background = Brushes.Transparent,
+        Classes = { "iconHost" }
+    };
+    private readonly Grid _energyPie = new() { Name = "EnergyPie", Width = 144, Height = 144 };
+    private readonly Grid _energyChart = new() { Margin = new Thickness(0, 12, 26, 0), VerticalAlignment = VerticalAlignment.Center };
+    private readonly Grid _appsHeader = new();
+    private readonly ScrollViewer _appsScroll = new();
+    private const string AppColumns = "*,92,100";
+    private readonly StackPanel _appsRows = new() { Name = "AppRows" };
     private readonly PowerChart _chart = new();
     private ComboBox? _chartModeSelector;
     private ComboBox? _languageSelector;
@@ -59,7 +87,12 @@ internal sealed partial class MainWindow : Window
     private MenuItem? _laterMenuItem;
     private readonly TextBlock _chartNavigationHint = DetailText("Pan mode: drag left/right to explore today's data.");
     private readonly TextBlock _chartRange = DetailText("Waiting for samples");
-    private readonly TextBlock _selectionSummary = DetailText("Choose Select and drag across the chart, or enter two times to calculate a range.");
+    private readonly TextBlock _selectionSummary = DetailText("");
+    private readonly Border _selectionResults = new() { Name = "SelectionResults", IsVisible = false };
+    private readonly TextBlock _duration = ValueText("", 17, "TextBrush");
+    private readonly TextBlock _net = ValueText("", 17, "TextBrush");
+    private readonly TextBlock _average = ValueText("", 17, "TextBrush");
+    private readonly TextBlock _coverage = ValueText("", 17, "TextBrush");
     private readonly TextBlock _selectionValidation = new()
     {
         Name = "SelectionValidation",
@@ -72,7 +105,6 @@ internal sealed partial class MainWindow : Window
     private readonly TextBox _selectionEnd = new() { Name = "SelectionEnd" };
     private readonly TrayIcon _trayIcon;
     private NativeMenuItem? _trayStatus;
-    private PreviewWindow? _preview;
     private NativeMenuItem? _trayHide;
     private bool _samplingError;
     private readonly DispatcherTimer _reportRefreshTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
@@ -111,6 +143,8 @@ internal sealed partial class MainWindow : Window
         _trayHostDetector = trayHostDetector ?? new TrayHostDetector();
         _shutdown = shutdown;
         _recording = recordingPreference ?? new RecordingPreference();
+        _closePreference = new ClosePreference(_recording.FilePath);
+        _closeAction = _closePreference.Load();
         _recordApps.IsChecked = _recording.Load();
         _service.SetAppRecording(_recordApps.IsChecked == true);
         KeyDown += OnSettingsKey;
@@ -129,6 +163,7 @@ internal sealed partial class MainWindow : Window
         Content = CreateContent();
         if (Application.Current is App) _ = ConfigureMotionAsync();
         _trayIcon = CreateTrayIcon();
+        UpdateTrayTooltip(null);
 
         _service.StatusUpdated += OnStatusUpdated;
         _service.StandbyElevated += OnStandbyElevated;
@@ -195,7 +230,6 @@ internal sealed partial class MainWindow : Window
     private void OnThemeChanged(object? sender, EventArgs args) => Post(() =>
     {
         _batteryMark.InvalidateVisual();
-        _preview?.RefreshTheme();
         if (Application.Current is App app && _themeSelector is not null && !Equals(_themeSelector.SelectedItem, app.CurrentThemeMode))
             _themeSelector.SelectedItem = app.CurrentThemeMode;
     });
@@ -203,8 +237,8 @@ internal sealed partial class MainWindow : Window
     private void OnLanguageChanged(object? sender, EventArgs args) => Post(() =>
     {
         _heading.Text = AppText.Get(_page.ToString());
+        RefreshUpdates();
         _trayIcon.Menu = CreateTrayMenu();
-        _preview?.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
         if (_languageSelector is not null && !Equals(_languageSelector.SelectedItem, AppText.CurrentLanguage))
             _languageSelector.SelectedItem = AppText.CurrentLanguage;
         UpdateStartup();
@@ -217,6 +251,7 @@ internal sealed partial class MainWindow : Window
             UpdateTrayTooltip(null);
         }
         else if (_latestStatus is not null) ApplyStatus(_latestStatus);
+        else UpdateTrayTooltip(null);
         ClearValidation();
         _chart.RefreshLanguage();
         UpdateChartRange();
@@ -225,9 +260,8 @@ internal sealed partial class MainWindow : Window
 
     private Control CreateChartPanel()
     {
-        var heading = ValueText("Power & battery · today", 16, "TextBrush");
-        heading.VerticalAlignment = VerticalAlignment.Center;
-        var legend = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18 };
+        var legend = new WrapPanel { VerticalAlignment = VerticalAlignment.Center };
+        legend.Bind(ToolTip.TipProperty, Localized("Power: + discharge / − charging · blue dashed line: battery %"));
         legend.Children.Add(LegendItem("Power (W)", "ChartPowerBrush"));
         legend.Children.Add(LegendItem("Battery (%)", "ChartBatteryBrush", dashed: true));
         _chart.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Power & battery · today"));
@@ -250,28 +284,22 @@ internal sealed partial class MainWindow : Window
         _chartModeSelector.Bind(ToolTip.TipProperty, new Binding(nameof(TextBlock.Text)) { Source = _chartNavigationHint });
         _earlierMenuItem = ActionMenuItem("← Earlier", () => _chart.Pan(-_chart.VisibleRange.Seconds * .2));
         _laterMenuItem = ActionMenuItem("Later →", () => _chart.Pan(_chart.VisibleRange.Seconds * .2));
-        _followLiveButton = ActionButton("Following live ✓", _chart.FollowLive);
-        var zoomOut = ActionButton("−", () => _chart.Zoom(2));
-        zoomOut.Bind(ToolTip.TipProperty, Localized("Zoom −"));
-        zoomOut.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Zoom −"));
-        var zoomIn = ActionButton("+", () => _chart.Zoom(.5));
-        zoomIn.Bind(ToolTip.TipProperty, Localized("Zoom +"));
-        zoomIn.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Zoom +"));
-        zoomIn.Width = zoomOut.Width = 32;
-        zoomIn.Padding = zoomOut.Padding = new Thickness(0);
-        zoomIn.FontSize = zoomOut.FontSize = 18;
+        _followLiveButton = ActionButton("Live ✓", _chart.FollowLive);
+        _followLiveButton.Classes.Add("chart");
         tools.Children.Add(_chartModeSelector);
-        tools.Children.Add(zoomOut);
-        tools.Children.Add(zoomIn);
         tools.Children.Add(_followLiveButton);
         var actions = ActionMenu("Chart actions",
+            ActionMenuItem("Zoom in", () => _chart.Zoom(.5)),
+            ActionMenuItem("Zoom out", () => _chart.Zoom(2)),
+            new Separator(),
             _earlierMenuItem,
             _laterMenuItem,
             new Separator(),
             ActionMenuItem("Fit today", _chart.ResetView),
             ActionMenuItem("Fit selection", _chart.ZoomToSelection),
-            ActionMenuItem("Clear selection", _chart.ClearSelection));
+            ActionMenuItem("Clear selection", ClearSelection));
         actions.Margin = new Thickness(0);
+        actions.Classes.Add("chart");
         actions.Width = 36;
         actions.Padding = new Thickness(0);
         tools.Children.Add(actions);
@@ -290,47 +318,103 @@ internal sealed partial class MainWindow : Window
         _selectionSummary.Name = "SelectionSummary";
         _selectionSummary.IsVisible = false;
         Grid.SetColumn(tools, 1);
-        var title = new StackPanel { Spacing = 6, Children = { heading, legend } };
-        heading.TextWrapping = TextWrapping.Wrap;
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { title, tools } };
-        UpdateChartRange();
-        return PanelBorder(new StackPanel
+        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { legend, tools } };
+        _chartRange.HorizontalAlignment = HorizontalAlignment.Right;
+        _chartRange.VerticalAlignment = VerticalAlignment.Top;
+        _chartRange.Margin = new Thickness(0, 8, 40, 0);
+        _chartRange.FontWeight = FontWeight.Normal;
+        var disclosure = new Expander
+        {
+            Name = "SelectionAnalysis",
+            Header = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                Spacing = 8,
+                Children =
+                {
+                    new Avalonia.Controls.Shapes.Path
+                    {
+                        Width = 18, Height = 18, Stretch = Stretch.Uniform,
+                        Data = Geometry.Parse(DesktopGlyphs.Range), Stroke = Brush("BlueBrush"),
+                        StrokeThickness = 1.6, StrokeLineCap = PenLineCap.Round, StrokeJoin = PenLineJoin.Round
+                    },
+                    ChoiceText("Selection analysis")
+                }
+            },
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = new StackPanel { Spacing = 10, Children = { selection, _selectionValidation, _selectionSummary } }
+        };
+        disclosure.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Selection analysis"));
+        disclosure.Classes.Add("analysis");
+        _chartRange.IsHitTestVisible = false;
+        var footer = new StackPanel
         {
             Spacing = 8,
             Children =
             {
-                header,
-                new Border
-                {
-                    Height = 300,
-                    Background = Brush("CardBrush"),
-                    CornerRadius = new CornerRadius(9),
-                    Child = _chart
-                },
-                _chartRange,
-                _selectionSummary,
-                new Expander
-                {
-                    Name = "SelectionAnalysis",
-                    [!Expander.HeaderProperty] = Localized("Selection analysis"),
-                    IsExpanded = false,
-                    Background = Brushes.Transparent,
-                    BorderThickness = new Thickness(0),
-                    HorizontalAlignment = HorizontalAlignment.Stretch,
-                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                    Content = new StackPanel
-                    {
-                        Spacing = 6,
-                        Children =
-                        {
-                            DetailText("Choose Select and drag across the chart, or enter two times to calculate a range."),
-                            selection,
-                            _selectionValidation
-                        }
-                    }
-                }
+                CreateSelectionResults(),
+                new Grid { Children = { disclosure, _chartRange } }
             }
+        };
+        _chart.MinHeight = 218;
+        _chart.Margin = new Thickness(0, 14, 0, 10);
+        Grid.SetRow(_chart, 1);
+        Grid.SetRow(footer, 2);
+        UpdateChartRange();
+        return PanelBorder(new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*,Auto"),
+            Children = { header, _chart, footer }
         });
+    }
+
+    private Control CreateSelectionResults()
+    {
+        static Control Reading(int column, string label, TextBlock value)
+        {
+            value.HorizontalAlignment = HorizontalAlignment.Center;
+            var caption = DetailText(label);
+            caption.HorizontalAlignment = HorizontalAlignment.Center;
+            var item = new StackPanel
+            {
+                Spacing = 3,
+                VerticalAlignment = VerticalAlignment.Center,
+                Children = { caption, new Viewbox { Height = 24, StretchDirection = StretchDirection.DownOnly, Child = value } }
+            };
+            Grid.SetColumn(item, column);
+            return item;
+        }
+        var clear = ActionButton("", ClearSelection);
+        clear.Bind(ToolTip.TipProperty, Localized("Clear selection"));
+        clear.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized("Clear selection"));
+        clear.Classes.Add("chart");
+        clear.Width = 32;
+        clear.Padding = new Thickness(0);
+        clear.Content = new Avalonia.Controls.Shapes.Path
+        {
+            Data = Geometry.Parse(DesktopGlyphs.Quit),
+            Width = 12,
+            Height = 12,
+            Stretch = Stretch.Uniform,
+            Stroke = Brush("MutedBrush"),
+            StrokeThickness = 1.6,
+            StrokeLineCap = PenLineCap.Round
+        };
+        Grid.SetColumn(clear, 4);
+        _selectionResults.Background = Brush("CardAltBrush");
+        _selectionResults.CornerRadius = new CornerRadius(12);
+        _selectionResults.Padding = new Thickness(8, 12);
+        _selectionResults.Child = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,*,*,*,Auto"),
+            Children =
+            {
+                Reading(0, "Duration", _duration), Reading(1, "Net energy", _net),
+                Reading(2, "Average power", _average), Reading(3, "Coverage", _coverage), clear
+            }
+        };
+        return _selectionResults;
     }
 
     private StackPanel TimeField(string label, string name, TextBox field)
@@ -363,6 +447,14 @@ internal sealed partial class MainWindow : Window
         };
     }
 
+    private void ClearSelection()
+    {
+        // An explicit clear also cancels a pending edit in a focused time field.
+        _selectionStart.Text = _selectionEnd.Text = "";
+        _chart.ClearSelection();
+        _chart.Focus();
+    }
+
     private void ClearValidation()
     {
         _selectionValidation.IsVisible = false;
@@ -377,8 +469,8 @@ internal sealed partial class MainWindow : Window
         var fullRange = !_chart.CanPanEarlier && !_chart.CanPanLater;
         var boundary = fullRange ? AppText.Get("All today's data fits; zoom in to pan") :
             !_chart.CanPanEarlier ? AppText.Get("At the earliest recorded data") : !_chart.CanPanLater ? AppText.Get("At the latest recorded data") : AppText.Get("Earlier and later data available");
-        _chartRange.Text = !hasSamples ? AppText.Get("No recorded samples today") :
-            AppText.Format("{0} · {1:HH:mm:ss} – {2:HH:mm:ss} · {3:N0} points · {4}", AppText.Get(_chart.IsFollowingLive ? "Following live" : "View paused"), range.Start.ToLocalTime(), range.End.ToLocalTime(), _chart.Samples.Count, boundary);
+        _chartRange.IsVisible = hasSamples;
+        _chartRange.Text = OverviewReadings.Range(range, _chart.Samples.Count, _chart.Selection);
         _chartNavigationHint.Text = _chart.InteractionMode == ChartInteractionMode.Pan
             ? AppText.Get("Pan mode: drag left/right to move through today's recorded data. Choose Select to measure a range.")
             : AppText.Get("Select mode: drag between two recorded points to calculate a range. Choose Pan to move the view.");
@@ -388,20 +480,23 @@ internal sealed partial class MainWindow : Window
         if (_laterMenuItem is not null) _laterMenuItem.IsEnabled = hasSamples && _chart.CanPanLater;
         if (_followLiveButton is not null)
         {
-            _followLiveButton.Content = _chart.IsFollowingLive ? AppText.Get("Following live ✓") : AppText.Get("Follow live");
-            _followLiveButton.IsEnabled = hasSamples;
+            ToolTip.SetTip(_followLiveButton, hasSamples ? AppText.Format("{0:N0} samples", _chart.Samples.Count) + " · " + boundary : null);
+            _followLiveButton.Classes.Set("live", _chart.IsFollowingLive && hasSamples);
+            _followLiveButton.Content = AppText.Get(_chart.IsFollowingLive && hasSamples ? "Live ✓" : "Resume live");
+            _followLiveButton.IsVisible = hasSamples;
         }
     }
 
     private void UpdateSelectionSummary()
     {
         var stats = _chart.Selection;
-        _selectionSummary.IsVisible = stats is not null;
+        _chartRange.Text = OverviewReadings.Range(_chart.VisibleRange, _chart.Samples.Count, stats);
+        _selectionResults.IsVisible = _selectionSummary.IsVisible = stats is not null;
         if (stats is null)
         {
             if (!_selectionStart.IsFocused && !_selectionEnd.IsFocused)
                 _selectionStart.Text = _selectionEnd.Text = "";
-            _selectionSummary.Text = AppText.Get("Choose Select and drag across the chart, or enter two times to calculate a range.");
+            _selectionSummary.Text = "";
             return;
         }
         if (!_selectionStart.IsFocused && !_selectionEnd.IsFocused)
@@ -409,12 +504,14 @@ internal sealed partial class MainWindow : Window
             _selectionStart.Text = stats.Start.ToLocalTime().ToString("HH:mm:ss");
             _selectionEnd.Text = stats.End.ToLocalTime().ToString("HH:mm:ss");
         }
-        var energy = stats.CoveredSeconds > 0
-            ? AppText.Format("net {0:+0.000;-0.000;0.000} Wh · used {1:0.000} Wh · charged {2:0.000} Wh · avg {3:0.00} W", stats.NetEnergyWh, stats.DischargeEnergyWh, stats.ChargeEnergyWh, stats.AverageWatts)
-            : AppText.Get("No continuous power readings in this range");
-        _selectionSummary.Text = AppText.Format("{0:N0} points · {1} · {2}\nCoverage {3:P1} ({4})", stats.SampleCount, ReportBuilder.FormatDuration(stats.DurationSeconds), energy, stats.Coverage, ReportBuilder.FormatDuration(stats.CoveredSeconds)) +
-                                 (stats.Coverage < 1 ? AppText.Get(" · partial") : "") +
-                                 (stats.MinimumWatts is { } min && stats.MaximumWatts is { } max ? AppText.Format(" · min {0:0.00} / max {1:0.00} W", min, max) : "");
+        var readings = SelectionReadings.From(stats);
+        _duration.Text = readings.Duration;
+        _net.Text = readings.Net;
+        _average.Text = readings.Average;
+        _coverage.Text = readings.Coverage;
+        _coverage.Foreground = Brush(stats.Coverage < 1 ? "OrangeBrush" : "TextBrush");
+        _selectionSummary.Text = readings.Details;
+        ToolTip.SetTip(_selectionResults, readings.Details);
     }
 
     private void SelectEnteredRange()
@@ -445,7 +542,7 @@ internal sealed partial class MainWindow : Window
 
     private static Control LegendItem(string label, string color, bool dashed = false)
     {
-        var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 7 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, Margin = new Thickness(0, 0, 18, 0) };
         row.Children.Add(new Avalonia.Controls.Shapes.Path
         {
             Data = Geometry.Parse(dashed ? "M0 1 H4 M7 1 H11 M14 1 H18" : "M0 1 H18"),
@@ -463,77 +560,91 @@ internal sealed partial class MainWindow : Window
     {
         Background = Brush("CardBrush"),
         BorderBrush = Brush("BorderBrush"),
-        CornerRadius = new CornerRadius(12),
-        Padding = new Thickness(18),
+        CornerRadius = new CornerRadius(16),
+        Padding = new Thickness(22, 18),
         Child = child
     };
 
-    private Control CreateLedgerPanel()
-    {
-        var panel = new StackPanel { Spacing = 10 };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        header.Children.Add(ValueText("Today's ledger", 16, "TextBrush"));
-        _sampleCount.VerticalAlignment = VerticalAlignment.Center;
-        _sampleCount.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetColumn(_sampleCount, 1);
-        header.Children.Add(_sampleCount);
-        panel.Children.Add(header);
-
-        var ledgerContent = new StackPanel { MinWidth = 650 };
-        ledgerContent.Children.Add(LedgerHeader());
-        ledgerContent.Children.Add(_ledgerRows);
-        var ledger = new ScrollViewer
-        {
-            MaxHeight = 550,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            Content = ledgerContent
-        };
-        panel.Children.Add(ledger);
-        return PanelBorder(panel);
-    }
-
     private Control CreateAppsPanel()
     {
-        var panel = new StackPanel { Spacing = 10 };
-        var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var heading = ValueText("Apps today", 16, "TextBrush");
         _groupApps.Bind(ContentControl.ContentProperty, Localized("Group by category"));
         _groupApps.IsCheckedChanged += (_, _) =>
         {
+            _appsScroll.Offset = default;
             if (_lastSnapshot is not null) RefreshApps(_lastSnapshot);
         };
-        header.Children.Add(new StackPanel
-        {
-            Spacing = 4,
-            Children = { heading, DetailText("Shares use all recorded CPU time. A dash means no energy estimate.") }
-        });
         Grid.SetColumn(_groupApps, 1);
-        header.Children.Add(_groupApps);
-        panel.Children.Add(header);
-
-        var content = new StackPanel();
-        content.Children.Add(AppsHeader());
-        content.Children.Add(_appsRows);
-        panel.Children.Add(content);
-        return PanelBorder(panel);
+        var title = ValueText("Estimated energy today", 16, "TextBrush");
+        title.VerticalAlignment = VerticalAlignment.Center;
+        _appsTitle.Children.Add(Aniterial.Icon("mi_pie_chart", 24));
+        _appsTitle.Children.Add(title);
+        _appsTitle.VerticalAlignment = VerticalAlignment.Center;
+        var header = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            Children = { _appsTitle, _groupApps }
+        };
+        _energyTotal.Name = "EnergyTotal";
+        _sliceShare.HorizontalAlignment = HorizontalAlignment.Center;
+        var center = new StackPanel
+        {
+            Width = 84,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+            IsHitTestVisible = false,
+            Children =
+            {
+                _sliceName,
+                new Viewbox { StretchDirection = StretchDirection.DownOnly, Child = _energyTotal },
+                _sliceShare
+            }
+        };
+        var ring = new Grid { Width = 144, Height = 144, Children = { _energyPie, center } };
+        _energyPie.Background = Brushes.Transparent;
+        _energyPie.PointerMoved += (_, e) => HighlightSlice(e.GetPosition(_energyPie));
+        _energyPie.PointerExited += (_, _) => HighlightSlice(null);
+        _energyChart.Children.Add(new Viewbox { Child = ring });
+        _energyChart.Width = 240;
+        _appData.SizeChanged += (_, e) => _energyChart.Width = AppEnergyChart.Diameter(e.NewSize.Width, 392);
+        _appsScroll.Content = _appsRows;
+        Grid.SetRow(_appsScroll, 1);
+        var list = new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 2),
+            Children = { _appsHeader, _appsScroll }
+        };
+        Grid.SetColumn(list, 1);
+        _appData.Children.Add(_energyChart);
+        _appData.Children.Add(list);
+        _appData.Classes.Add("appData");
+        Grid.SetRow(_appData, 1);
+        Grid.SetRow(_appsEmpty, 1);
+        var panel = PanelBorder(new Grid
+        {
+            RowDefinitions = new RowDefinitions("Auto,*"),
+            RowSpacing = 20,
+            Children = { header, _appData, _appsEmpty }
+        });
+        panel.VerticalAlignment = VerticalAlignment.Top;
+        return panel;
     }
 
-    private static Control AppsHeader()
+    private void UpdateAppsHeader(bool cpuOnly)
     {
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("1.5*,1.7*,1.7*"),
-            Margin = new Thickness(0, 0, 0, 5)
-        };
-        string[] headings = ["App / category", "CPU time · share", "Est. energy"];
+        _appsHeader.Children.Clear();
+        _appsHeader.ColumnDefinitions = new ColumnDefinitions(cpuOnly ? "*,180" : AppColumns);
+        string first = _groupApps.IsChecked == true ? "Category" : "Application";
+        string[] headings = cpuOnly ? [first, "CPU time · share"] : [first, "Est. energy", "Battery equiv."];
         for (var index = 0; index < headings.Length; index++)
         {
-            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 13, Foreground = Brush("MutedBrush") };
+            var label = DetailText(headings[index]);
+            label.TextAlignment = index == 0 ? TextAlignment.Left : TextAlignment.Right;
+            label.Margin = new Thickness(index == 0 && !cpuOnly ? 20 : 0, 0, 8, 9);
             Grid.SetColumn(label, index);
-            grid.Children.Add(label);
+            _appsHeader.Children.Add(label);
         }
-        return grid;
     }
 
     private ContextMenu CreateApplicationMenu() => new()
@@ -546,8 +657,8 @@ internal sealed partial class MainWindow : Window
             new Separator(),
             ActionMenuItem("Settings", () => ShowSettings(true)),
             ActionMenuItem("Open data folder", OpenDataFolder),
-            ActionMenuItem("Hide to tray", HideToTrayAsync),
-            ActionMenuItem("Quit", Quit)
+            ActionMenuItem("Hide to tray", () => Post(RequestTray)),
+            ActionMenuItem("Quit", () => Post(Quit))
         }
     };
 
@@ -654,7 +765,7 @@ internal sealed partial class MainWindow : Window
             IsVisible = true,
             Menu = CreateTrayMenu()
         };
-        tray.Clicked += (_, _) => OpenPreview(fromTray: true);
+        tray.Clicked += (_, _) => ShowWindow();
         try
         {
             TrayIcon.SetIcons(Application.Current!, new TrayIcons { tray });
@@ -668,38 +779,6 @@ internal sealed partial class MainWindow : Window
         return tray;
     }
 
-    private void ShowPreview() => OpenPreview(fromTray: false);
-
-    internal PreviewWindow? OpenPreview(bool fromTray)
-    {
-        if (_disposed) return null;
-        if (_preview is null)
-        {
-            _preview = new PreviewWindow(ShowWindow);
-            _preview.Closed += (_, _) => _preview = null;
-        }
-
-        var panel = _preview;
-        panel.DismissOnDeactivate = fromTray;
-        panel.Refresh(QuickPreview.From(_latestStatus, _startupError is not null, _samplingError));
-        if (panel.WindowState == WindowState.Minimized) panel.WindowState = WindowState.Normal;
-        if (!panel.IsVisible) panel.Show();
-        panel.UpdateLayout();
-
-        // StatusNotifier has no reliable icon rectangle. A dashboard request, however,
-        // belongs on the dashboard's display. Wayland may override either placement.
-        var screen = fromTray ? Screens.Primary : (Screens.ScreenFromTopLevel(this) ?? Screens.Primary);
-        if (screen is not null)
-        {
-            var size = PixelSize.FromSize(panel.Bounds.Size, screen.Scaling);
-            var owner = new PixelRect(Position, PixelSize.FromSize(Bounds.Size, RenderScaling));
-            panel.Position = PreviewWindow.PositionFor(screen.WorkingArea, owner, size, fromTray,
-                (int)Math.Ceiling(12 * screen.Scaling));
-        }
-        panel.Activate();
-        return panel;
-    }
-
     private NativeMenu CreateTrayMenu()
     {
         var menu = new NativeMenu();
@@ -708,7 +787,7 @@ internal sealed partial class MainWindow : Window
             IsEnabled = false
         };
         _trayHide = new NativeMenuItem(AppText.Get("Hide window"));
-        _trayHide.Click += (_, _) => HideToTrayAsync();
+        _trayHide.Click += (_, _) => RequestTray();
         UpdateTrayActions();
         var show = new NativeMenuItem(AppText.Get("Open WattLedger"));
         show.Click += (_, _) => ShowWindow();
@@ -718,9 +797,6 @@ internal sealed partial class MainWindow : Window
         exit.Click += (_, _) => Quit();
         menu.Add(_trayStatus);
         menu.Add(new NativeMenuItemSeparator());
-        var preview = new NativeMenuItem(AppText.Get("Quick preview"));
-        preview.Click += (_, _) => OpenPreview(fromTray: true);
-        menu.Add(preview);
         menu.Add(show);
         menu.Add(_trayHide);
         var settings = new NativeMenuItem(AppText.Get("Settings"));
@@ -747,6 +823,8 @@ internal sealed partial class MainWindow : Window
         _reportRefresh.SetVisible(true);
         RefreshReportNow();
         if (!_monitorTrayHost || _trayHostDetectorStarted) return;
+        if (_trayPreview.IsChecked == true && GnomePreviewInstaller.IsGnome && GnomePreviewInstaller.Pending)
+            _ = ChangeTrayPreviewAsync(retry: true);
         try
         {
             await _trayHostDetector.StartAsync();
@@ -772,58 +850,59 @@ internal sealed partial class MainWindow : Window
 
     private void OnClosing(object? sender, WindowClosingEventArgs args)
     {
-        if (_allowClose)
-        {
-            return;
-        }
-
+        if (_allowClose || _disposed || args.CloseReason is WindowCloseReason.OSShutdown or WindowCloseReason.ApplicationShutdown) return;
         args.Cancel = true;
-        if (_checkingClose) return;
-        _checkingClose = true;
-        _ = CheckCloseDestinationAsync();
+        // Finish the native close event before hiding or starting application shutdown.
+        if (_closeAction == CloseAction.Quit) Post(Quit);
+        else Post(RequestTray);
     }
 
-    private async Task CheckCloseDestinationAsync()
+    private async void RequestTray()
     {
-        var available = _trayRegistered && _trayHostDetector.IsAvailable == true;
-        if (!_trayHostDetectorStarted)
+        if (_checkingClose || _allowClose || !IsVisible) return;
+        _checkingClose = true;
+        try
         {
-            try
+            if (_monitorTrayHost && !_trayHostDetectorStarted)
             {
                 await _trayHostDetector.StartAsync();
                 _trayHostDetectorStarted = true;
-                _trayHostAvailable = _trayRegistered && _trayHostDetector.IsAvailable == true;
-                available = _trayHostAvailable;
             }
-            catch { available = false; }
+            if (_disposed || _allowClose || !IsVisible) return;
+            if (_trayRegistered && _trayHostDetector.IsAvailable == true) HideToTray();
+            else
+            {
+                SetPlatformMessage("The tray is unavailable. To exit, choose Actions → Quit.");
+                Navigate(Page.Overview);
+            }
         }
-        _checkingClose = false;
-        if (_disposed) return;
-        if (available && _trayHostDetector.IsAvailable == true)
+        catch (Exception ex)
         {
-            HideToTray();
-            SetPlatformMessage("WattLedger is still running in the system tray.");
+            if (_disposed) return;
+            SetPlatformMessage("Could not confirm a tray host; window stays available. {0}", ex.Message);
+            Navigate(Page.Overview);
         }
-        else
-        {
-            SetPlatformMessage("No StatusNotifier host is available; closing WattLedger.");
-            _allowClose = true;
-            _shutdown();
-        }
+        finally { _checkingClose = false; }
     }
 
-    private void HideToTrayAsync()
+    private void DismissPopups()
     {
-        if (_trayRegistered && _trayHostAvailable && _trayHostDetector.IsAvailable == true) HideToTray();
-        else SetPlatformMessage("No StatusNotifier host is available; the window stays open.");
+        // GNOME disconnects the Wayland client if a tooltip/menu still owns an
+        // xdg_popup when its parent toplevel is destroyed by Hide().
+        foreach (var control in this.GetVisualDescendants().OfType<Control>().ToArray())
+        {
+            if (ToolTip.GetIsOpen(control)) ToolTip.SetIsOpen(control, false);
+            if (control.ContextMenu is { IsOpen: true } menu) menu.Close();
+            if (control is ComboBox { IsDropDownOpen: true } combo) combo.IsDropDownOpen = false;
+        }
     }
 
     private void HideToTray()
     {
+        DismissPopups();
         _reportRefresh.SetVisible(false);
         _reportRefreshTimer.Stop();
         Hide();
-        SetPlatformMessage("WattLedger is still running in the system tray.");
     }
 
     private bool _trayHostDetectorStarted;
@@ -837,6 +916,9 @@ internal sealed partial class MainWindow : Window
     {
         available &= _trayRegistered;
         var disappeared = _trayHostAvailable && !available;
+        if (available && _platformTemplate is "The tray is unavailable. To exit, choose Actions → Quit."
+            or "No StatusNotifier host found. WattLedger stays available in this window.")
+            SetPlatformMessage("");
         _trayHostAvailable = available;
         UpdateTrayActions();
         if (!available && !IsVisible && disappeared)
@@ -864,7 +946,7 @@ internal sealed partial class MainWindow : Window
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
-        _preview?.Close();
+        _updates.Dispose();
         AppText.LanguageChanged -= OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged -= OnThemeChanged;
         _reportRefreshTimer.Stop();
@@ -926,61 +1008,20 @@ internal sealed partial class MainWindow : Window
     {
         var battery = status.Battery;
         _batteryMark.Update(battery.Percent, battery.IsCharging);
-        var power = battery.IsDischarging ? battery.DischargeWatts : battery.IsCharging ? battery.ChargeWatts : null;
-        var estimatedPower = false;
-        if (power is null && battery.IsDischarging && status.RecentAverageWatts is > 0)
-        {
-            power = status.RecentAverageWatts;
-            estimatedPower = true;
-        }
-        else if (power is null && battery.IsCharging && status.RecentAverageWatts is < -0.1)
-        {
-            power = Math.Abs(status.RecentAverageWatts.Value);
-            estimatedPower = true;
-        }
-        _power.Text = battery.IsDischarging && power is { } discharge
-            ? $"+{discharge:0.0} W"
-            : battery.IsCharging && power is { } charge
-                ? $"−{charge:0.0} W"
-                : "—";
+        var readings = OverviewReadings.From(status);
+        _battery.Text = readings.Battery;
+        _batteryDetail.Text = readings.BatteryDetail;
+        _remaining.Text = readings.Estimate;
+        _power.Text = readings.Power;
+        _powerDetail.Text = readings.PowerDetail;
         _power.Foreground = Brush(battery.IsCharging ? "BlueBrush" : battery.IsDischarging ? "GreenBrush" : "MutedBrush");
-        _powerDetail.Text = status.Rapl.PackageWatts is { } package
-            ? $"SoC {package:0.0} W · CPU {QuickPreview.Watts(status.Rapl.CpuWatts)}"
-            : power is not null ? estimatedPower ? AppText.Get("Estimated from capacity change") : battery.IsCharging ? AppText.Get("Battery charging") : AppText.Get("Battery discharge") : AppText.Get("Power rate unavailable");
-        _battery.Text = battery.Percent is { } percent ? $"{percent}%" : "—";
-        var health = battery.HealthPercent is { } h ? AppText.Format(" · {0:0}% health", h) : "";
-        if (battery.PercentIsEstimated) health += AppText.Get(" · estimated");
-        var capacity = battery.RemainingCapacityMwh is { } remaining && battery.FullChargeCapacityMwh is { } full
-            ? $"{remaining / 1000d:0.0} / {full / 1000d:0.0} Wh"
-            : battery.DeviceName ?? AppText.Get("Capacity unavailable");
-        _batteryDetail.Text = capacity + health;
-
-        if (battery.IsDischarging && status.EstimatedRemainingHours is { } hours)
-        {
-            _remaining.Text = $"{hours:0.0} h";
-            _remainingDetail.Text = status.RecentAverageWatts is { } average ? AppText.Format("recent average {0:0.0} W", average) : AppText.Get("estimated remaining");
-        }
-        else if (battery.IsCharging && battery.ChargeWatts is > 0.1 && battery.FullChargeCapacityMwh is { } fullCharge && battery.RemainingCapacityMwh is { } remainingCharge)
-        {
-            _remaining.Text = $"{Math.Max(0, (fullCharge - remainingCharge) / 1000d / battery.ChargeWatts.Value):0.0} h";
-            _remainingDetail.Text = AppText.Get("until full");
-        }
-        else
-        {
-            _remaining.Text = battery.IsAcOnline ? AppText.Get("AC") : "—";
-            _remainingDetail.Text = battery.IsAcOnline ? AppText.Get("plugged in") : AppText.Get("waiting for discharge data");
-        }
-
-        _powerState.Text = battery.BatteryCount == 0 ? AppText.Get("NO BATTERY")
-            : battery.IsCharging ? AppText.Get("CHARGING")
-            : battery.IsDischarging ? AppText.Get("ON BATTERY")
-            : battery.IsAcOnline ? AppText.Get("AC POWER") : AppText.Get("STATE UNKNOWN");
-        var stateColor = battery.IsCharging || battery.IsAcOnline ? "BlueBrush" : battery.IsDischarging ? "GreenBrush" : "MutedBrush";
-        _powerState.Foreground = Brush(stateColor);
-        _powerStateDot.Background = Brush(stateColor);
-        _status.Text = battery.IsCharging || battery.IsDischarging || battery.IsAcOnline
-            ? AppText.Format("Recording locally · last sample {0:HH:mm:ss}", status.Timestamp.ToLocalTime())
-            : AppText.Format("State unavailable · session tracking paused · last reading {0:HH:mm:ss}", status.Timestamp.ToLocalTime());
+        _powerState.Text = readings.State;
+        _powerState.Foreground = Brush("MutedBrush");
+        _powerStateDot.Background = Brush(battery.IsCharging || battery.IsAcOnline ? "BlueBrush" :
+            battery.IsDischarging ? "GreenBrush" : "MutedBrush");
+        ToolTip.SetTip(_powerState, readings.StateDetail);
+        Avalonia.Automation.AutomationProperties.SetHelpText(_powerState, readings.StateDetail);
+        _status.Text = readings.Notice;
         UpdateTrayTooltip(status);
     }
 
@@ -1046,29 +1087,21 @@ internal sealed partial class MainWindow : Window
     private void ApplyReport(DashboardSnapshot snapshot, bool updateSamples = true)
     {
         var report = snapshot.Report;
-        _today.Text = $"{report.DischargeWh:0.0} Wh";
+        _today.Text = $"{report.DischargeWh:0.0} Wh" + (report.StandbyEnergyIncomplete ? "*" : "");
         _todayDetail.Text = HistoryView.Today(report);
-        ApplyHistory(HistoryView.Create(snapshot.History), snapshot);
+        ApplyHistory(HistoryView.Create(snapshot.History, snapshot.Assessment), snapshot);
 
         if (updateSamples) _chart.Samples = snapshot.Samples;
         UpdateChartRange();
-        _sampleCount.Text = AppText.Format("{0:N0} samples", snapshot.Samples.Count);
-        _ledgerRows.Children.Clear();
-        foreach (var session in report.Sessions.Where(session => session.DurationSeconds > 0)
-                     .OrderByDescending(session => session.Start).Take(40))
+        var entries = report.Sessions.Where(session => session.DurationSeconds > 0)
+            .OrderByDescending(session => session.Start).Take(60).Select(LedgerEntry.From).ToArray();
+        if (_entries is null || !_entries.SequenceEqual(entries))
         {
-            _ledgerRows.Children.Add(LedgerRow(session));
-        }
-
-        if (report.Sessions.Count == 0)
-        {
-            _ledgerRows.Children.Add(new TextBlock
-            {
-                [!TextBlock.TextProperty] = Localized("Ledger entries appear as battery and charging sessions are recorded."),
-                Foreground = Brush("MutedBrush"),
-                FontSize = 13,
-                Margin = new Thickness(12, 10)
-            });
+            _entries = entries;
+            _ledgerHeader.IsVisible = entries.Length > 0;
+            _ledgerRows.Children.Clear();
+            foreach (var entry in entries) _ledgerRows.Children.Add(LedgerRow(entry));
+            if (entries.Length == 0) _ledgerRows.Children.Add(DetailText("No sessions recorded today"));
         }
 
         RefreshApps(snapshot);
@@ -1078,131 +1111,130 @@ internal sealed partial class MainWindow : Window
     {
         if (!_applications.IsVisible) return;
         _appsRows.Children.Clear();
-        foreach (var app in _groupApps.IsChecked == true ? snapshot.Categories : snapshot.Apps)
-        {
-            _appsRows.Children.Add(AppsRow(app));
-        }
+        _appsEmpty.Children.Clear();
+        var rows = _groupApps.IsChecked == true ? snapshot.Categories : snapshot.Apps;
+        _appsEmpty.IsVisible = rows.Count == 0;
+        _groupApps.IsVisible = _appData.IsVisible = rows.Count > 0;
+        _appData.Classes.Set("grouped", _groupApps.IsChecked == true);
+        ToolTip.SetTip(_appsTitle, snapshot.EnergyNote);
+        Avalonia.Automation.AutomationProperties.SetHelpText(_appsTitle, snapshot.EnergyNote);
+        var breakdown = AppEnergyChart.Build(rows);
+        RefreshEnergyChart(breakdown);
+        var cpuOnly = breakdown.CpuOnly;
+        UpdateAppsHeader(cpuOnly);
+        foreach (var app in breakdown.Rows)
+            _appsRows.Children.Add(AppsRow(app, cpuOnly));
 
         if (snapshot.Apps.Count == 0)
         {
             if (_recordApps.IsChecked == true)
-                _appsRows.Children.Add(DetailText("Waiting for app usage data"));
+                _appsEmpty.Children.Add(DetailText("Waiting for app usage data"));
             else
-                _appsRows.Children.Add(ActionButton("Turn on app recording in Settings to see usage here.", () => ShowSettings(true)));
-        }
-    }
-
-    private static Control AppsRow(AppResourceRow app)
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("1.5*,1.7*,1.7*"),
-            Margin = new Thickness(0, 9)
-        };
-        var fields = new[]
-        {
-            app.Label,
-            app.CpuLabel,
-            string.IsNullOrEmpty(app.Energy) ? "—" : app.Energy
-        };
-        for (var index = 0; index < fields.Length; index++)
-        {
-            var text = new TextBlock
             {
-                Text = fields[index],
-                TextTrimming = TextTrimming.CharacterEllipsis,
-                FontSize = 13,
-                Margin = new Thickness(0, 0, 10, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Brush("TextBrush")
-            };
-            ToolTip.SetTip(text, index == 0 ? app.Details : fields[index]);
-            Control cell = text;
-            if (index == 1)
-            {
-                var fill = new Border
-                {
-                    Background = Brush("BlueBrush"),
-                    CornerRadius = new CornerRadius(2),
-                    RenderTransformOrigin = RelativePoint.TopLeft,
-                    RenderTransform = new ScaleTransform(app.CpuShare ?? 0, 1)
-                };
-                cell = new StackPanel
-                {
-                    Margin = new Thickness(0, 2, 28, 2),
-                    Spacing = 6,
-                    Children =
-                    {
-                        text,
-                        new Border { Height = 4, Background = Brush("BorderBrush"), CornerRadius = new CornerRadius(2), Child = fill }
-                    }
-                };
+                _appsEmpty.Children.Add(DetailText("Recording is off"));
+                var open = ActionButton("Open Settings", () => ShowSettings(true));
+                open.HorizontalAlignment = HorizontalAlignment.Center;
+                open.Margin = new Thickness(0);
+                _appsEmpty.Children.Add(open);
             }
-            Grid.SetColumn(cell, index);
-            grid.Children.Add(cell);
         }
-
-        return new Border
-        {
-            BorderBrush = Brush("BorderBrush"),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Child = grid
-        };
     }
 
-    private static Control LedgerHeader()
+    private void RefreshEnergyChart(AppBreakdown breakdown)
+    {
+        if (_breakdown is not null && _breakdown.Slices.SequenceEqual(breakdown.Slices)) return;
+        _breakdown = breakdown;
+        _energyPie.Children.Clear();
+        _energyChart.IsVisible = breakdown.Slices.Count > 0;
+        foreach (var slice in breakdown.Slices)
+        {
+            var sector = new Avalonia.Controls.Shapes.Path
+            {
+                Data = Geometry.Parse(slice.Path),
+                Fill = new SolidColorBrush(Color.Parse(slice.Color)),
+                Stroke = Brush("CardBrush"),
+                StrokeThickness = breakdown.Slices.Count == 1 ? 0 : 1,
+                IsHitTestVisible = false
+            };
+            sector.Classes.Add("sector");
+            Avalonia.Automation.AutomationProperties.SetName(sector, slice.Description);
+            _energyPie.Children.Add(sector);
+        }
+        HighlightSlice(breakdown.Slices.Count == 0 ? null : _piePointer, force: true);
+    }
+
+    private void HighlightSlice(Point? point, bool force = false)
+    {
+        _piePointer = point;
+        if (_breakdown is null) return;
+        var slices = _breakdown.Slices;
+        var index = point is { } p ? AppEnergyChart.HitTest(slices, p.X, p.Y) : -1;
+        if (!force && index == _highlight) return;
+        _highlight = index;
+        var active = index < 0 ? null : slices[index];
+        _sliceName.IsVisible = _sliceShare.IsVisible = active is not null;
+        _sliceName.Text = active?.Label;
+        _energyTotal.Text = active?.Amount ?? _breakdown.Total;
+        _sliceShare.Text = active?.Percentage;
+        ToolTip.SetTip(_energyPie, active?.Label.Length > 14 ? active.Label : null);
+        for (var i = 0; i < slices.Count; i++)
+            _energyPie.Children[i].Opacity = index < 0 || index == i ? 1 : .36;
+    }
+
+    private static Control AppsRow(AppRow app, bool cpuOnly)
     {
         var grid = new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("1*,1*,1.33*,1*,1.25*,1.08*,.95*"),
-            Margin = new Thickness(0, 0, 0, 5)
+            ColumnDefinitions = new ColumnDefinitions(cpuOnly ? "*,180" : AppColumns),
+            Margin = new Thickness(0, 15, 0, 15)
         };
-        string[] headings = ["Start", "End", "State", "Duration", "Battery", "Energy", "Avg W"];
-        for (var index = 0; index < headings.Length; index++)
+        var title = new TextBlock
         {
-            var label = new TextBlock { [!TextBlock.TextProperty] = Localized(headings[index]), FontSize = 13, Foreground = Brush("MutedBrush") };
-            Grid.SetColumn(label, index);
-            grid.Children.Add(label);
+            Text = app.Name,
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 14,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Foreground = Brush("TextBrush")
+        };
+        title.Margin = new Thickness(cpuOnly ? 0 : 20, 0, 8, 0);
+        title.VerticalAlignment = VerticalAlignment.Center;
+        grid.Children.Add(title);
+        if (!cpuOnly)
+        {
+            grid.Children.Add(new Border
+            {
+                Width = 10,
+                Height = 10,
+                CornerRadius = new CornerRadius(5),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.Parse(app.Color))
+            });
         }
-        return grid;
-    }
 
-    private static Control LedgerRow(SessionRecord session)
-    {
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("1*,1*,1.33*,1*,1.25*,1.08*,.95*"),
-            Margin = new Thickness(0, 9)
-        };
-        var fields = new[]
-        {
-            session.Start.ToLocalTime().ToString("HH:mm:ss"),
-            session.End.ToLocalTime().ToString("HH:mm:ss"),
-            HistoryView.State(session),
-            ReportBuilder.FormatDuration(session.DurationSeconds),
-            $"{FormatPercent(session.StartPercent)} → {FormatPercent(session.EndPercent)}",
-            session.HasEnergy ? $"{session.EnergyWh:0.00} Wh" : AppText.Get("Unavailable"),
-            session.HasEnergy ? $"{session.AverageWatts:0.00} W" : "—"
-        };
-        for (var index = 0; index < fields.Length; index++)
+        string[] fields = cpuOnly ? [app.Cpu] : [app.Energy, app.BatteryLabel];
+        for (var i = 0; i < fields.Length; i++)
         {
             var text = new TextBlock
             {
-                Text = fields[index],
+                Text = fields[i],
                 FontSize = 13,
-                Margin = new Thickness(0, 0, 5, 0),
-                TextWrapping = TextWrapping.Wrap,
+                TextAlignment = TextAlignment.Right,
+                Margin = new Thickness(0, 0, 8, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Brush("TextBrush")
+                TextWrapping = TextWrapping.Wrap,
+                Foreground = Brush(i == 1 ? "MutedBrush" : "TextBrush"),
+                FontWeight = i == 0 ? FontWeight.SemiBold : FontWeight.Normal
             };
-            Grid.SetColumn(text, index);
+            Grid.SetColumn(text, i + 1);
             grid.Children.Add(text);
         }
-
+        ToolTip.SetTip(grid, app.Details);
+        Avalonia.Automation.AutomationProperties.SetHelpText(title, app.Details);
         return new Border
         {
             BorderBrush = Brush("BorderBrush"),
-            BorderThickness = new Thickness(0, 0, 0, 1),
+            BorderThickness = new Thickness(0, 1, 0, 0),
             Child = grid
         };
     }
@@ -1302,7 +1334,6 @@ internal sealed partial class MainWindow : Window
     {
         if (_disposed) return;
         _startInTray = false;
-        _preview?.Close();
         if (_page == Page.Settings) ShowSettings(false);
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
@@ -1313,15 +1344,18 @@ internal sealed partial class MainWindow : Window
 
     private void UpdateTrayTooltip(LedgerStatus? status)
     {
-        _preview?.Refresh(QuickPreview.From(status, _startupError is not null, _samplingError));
         var text = TrayStatus.Describe(status, _startupError is not null, _samplingError);
-        if (_trayIcon.ToolTipText != text) _trayIcon.ToolTipText = text;
+        var title = _trayPreview.IsChecked == true
+            ? QuickPreview.From(status, _startupError is not null, _samplingError).PanelText : "WattLedger";
+        if (_trayIcon.ToolTipText != title) _trayIcon.ToolTipText = title;
         if (_trayStatus is not null && _trayStatus.Header != text) _trayStatus.Header = text;
     }
 
     private void Quit()
     {
+        if (_allowClose) return;
         _allowClose = true;
+        DismissPopups();
         _shutdown();
     }
 
@@ -1333,8 +1367,6 @@ internal sealed partial class MainWindow : Window
             if (!_disposed) action();
         });
     }
-
-    private static string FormatPercent(int? percent) => percent is null ? "—" : $"{percent}%";
 
     private static TextBlock ValueText(string value, double size, string color) => new()
     {

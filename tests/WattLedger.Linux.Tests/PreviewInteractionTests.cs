@@ -1,49 +1,80 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using WattLedger.Core.Engine;
+using WattLedger.Desktop;
 
 namespace WattLedger.Linux.Tests;
 
 public sealed class PreviewInteractionTests
 {
     [Fact]
-    public void Dashboard_centers_on_its_display_and_tray_uses_the_work_area_corner()
+    public void Gnome_companion_installs_locally_with_the_expected_id()
     {
-        var work = new PixelRect(-1920, 40, 1920, 1040);
-        var owner = new PixelRect(-1700, 100, 1000, 800);
-        var size = new PixelSize(360, 300);
-        Assert.Equal(new PixelPoint(-1380, 350), PreviewWindow.PositionFor(work, owner, size, false, 12));
-        Assert.Equal(new PixelPoint(-372, 52), PreviewWindow.PositionFor(work, owner, size, true, 12));
-        Assert.Equal(new PixelPoint(-360, 780), PreviewWindow.PositionFor(work,
-            new PixelRect(-160, 850, 960, 600), size, false, 12));
+        var root = Directory.CreateTempSubdirectory("wattledger-gnome-");
+        try
+        {
+            GnomePreviewInstaller.Install(root.FullName);
+            var path = Path.Combine(root.FullName, "gnome-shell", "extensions", GnomePreviewInstaller.Uuid);
+            Assert.Contains(GnomePreviewInstaller.Uuid, File.ReadAllText(Path.Combine(path, "metadata.json")));
+            Assert.Contains("notify::hover", File.ReadAllText(Path.Combine(path, "extension.js")));
+        }
+        finally { root.Delete(true); }
     }
 
     [AvaloniaFact]
-    public async Task Preview_reuses_the_window_and_restoring_closes_it_without_resetting_navigation()
+    public async Task Hover_and_close_actions_persist_and_tray_restores_navigation()
     {
         var root = Directory.CreateTempSubdirectory("wattledger-preview-");
+        var prefs = new RecordingPreference(Path.Combine(root.FullName, "preferences.json"));
+        var close = new ClosePreference(prefs.FilePath);
         using var service = new WattLedgerService(Path.Combine(root.FullName, "ledger.sqlite"));
         service.Database.Initialize();
-        var window = new MainWindow(service, false, () => { }, monitorTrayHost: false);
+        var quit = false;
+        var detector = new TrayHostDetector();
+        var window = new MainWindow(service, false, () => quit = true, false, detector, prefs);
         try
         {
             window.Show();
             await window.ReportRefreshTask;
-            window.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SessionsButton")
-                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            T Find<T>(string name) where T : Control =>
+                window.GetVisualDescendants().OfType<T>().Single(b => b.Name == name);
+            void Click(string name) => Find<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+            Assert.Equal(CloseAction.Tray, close.Load());
+            detector.SetAvailability(false);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(window.IsVisible);
+            Assert.False(quit);
+            detector.SetAvailability(true);
+            Click("SessionsButton");
             var chart = window.GetVisualDescendants().OfType<PowerChart>().Single();
             Assert.False(chart.IsEffectivelyVisible);
-            var panel = Assert.IsType<PreviewWindow>(window.OpenPreview(fromTray: true));
-            Assert.True(panel.DismissOnDeactivate);
-            Assert.Same(panel, window.OpenPreview(fromTray: false));
-            Assert.False(panel.DismissOnDeactivate);
-            Assert.True(panel.IsVisible);
+            var button = Find<Button>("SessionsButton");
+            ToolTip.SetIsOpen(button, true);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(ToolTip.GetIsOpen(button));
+            Assert.False(window.IsVisible);
+            Assert.False(quit);
             window.ShowWindow();
-            Assert.False(panel.IsVisible);
             Assert.False(chart.IsEffectivelyVisible);
+            Click("OpenSettings");
+            window.UpdateLayout();
+            var toggle = Find<ToggleSwitch>("TrayHoverPreview");
+            Assert.False(toggle.IsChecked);
+            toggle.IsChecked = true;
+            Click("TrayHoverPreview");
+            Assert.True(prefs.LoadTrayPreview());
+            Find<ComboBox>("CloseActionSelector").SelectedItem = CloseAction.Quit;
+            Assert.Equal(CloseAction.Quit, close.Load());
+            Assert.True(prefs.LoadTrayPreview());
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(quit);
         }
         finally
         {

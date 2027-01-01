@@ -27,11 +27,14 @@ public partial class MainWindow : Window
         nameof(IsSidebarCompact), typeof(bool), typeof(MainWindow), new PropertyMetadata(false));
 
     public bool IsSidebarCompact => (bool)GetValue(IsSidebarCompactProperty);
+    internal bool TrayPreviewEnabled => TrayHoverPreview.IsChecked == true;
     internal bool StandbyAlertsEnabled => StandbyAlerts.IsChecked == true;
 
     private readonly WattLedgerService _service;
     private readonly MainViewModel _viewModel;
     private Button _lastPage;
+    private readonly ClosePreference _closePreference = new();
+    private CloseAction _closeAction;
     private readonly RecordingPreference _recordingPreference = new();
     private DispatcherTimer? _liveTimer;
     private DispatcherTimer? _reportTimer;
@@ -56,19 +59,42 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         _service = service;
+        _closeAction = _closePreference.Load();
         var recording = _recordingPreference.Load();
         RecordAppUsage.IsChecked = recording;
         StandbyAlerts.IsChecked = _recordingPreference.LoadStandbyAlerts();
+        TrayHoverPreview.IsChecked = _recordingPreference.LoadTrayPreview();
         _service.SetAppRecording(recording);
         _viewModel = new MainViewModel(service);
         DataContext = _viewModel;
+        _viewModel.EnergySlices.CollectionChanged += (_, _) =>
+        {
+            if (_viewModel.EnergySlices.Count == 0) HighlightSlice(null);
+            else if (EnergyChart.IsMouseOver)
+                Dispatcher.InvokeAsync(() => HighlightSlice(EnergyChart.IsMouseOver ? Mouse.GetPosition(PieSectors) : null),
+                    DispatcherPriority.Loaded);
+        };
+        // DataGrid columns are outside the visual tree and have no inherited data context.
+        BindingOperations.SetBinding(AppNameColumn, DataGridColumn.HeaderProperty,
+            new Binding(nameof(MainViewModel.AppsHeader)) { Source = _viewModel });
+        _viewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(MainViewModel.CpuOnly)) return;
+            CpuColumn.Visibility = _viewModel.CpuOnly ? Visibility.Visible : Visibility.Collapsed;
+            EnergyColumn.Visibility = BatteryColumn.Visibility =
+                _viewModel.CpuOnly ? Visibility.Collapsed : Visibility.Visible;
+        };
+        RangeMark.Data = Geometry.Parse(DesktopGlyphs.Range);
         BrandBolt.Data = Geometry.Parse(DesktopGlyphs.Bolt);
-        OverviewButton.Tag = Geometry.Parse(DesktopGlyphs.Overview);
-        ApplicationsButton.Tag = Geometry.Parse(DesktopGlyphs.Applications);
-        SessionsButton.Tag = Geometry.Parse(DesktopGlyphs.Sessions);
-        PreviewButton.Tag = Geometry.Parse(DesktopGlyphs.Preview);
-        ActionsButton.Tag = Geometry.Parse(DesktopGlyphs.Actions);
-        SettingsButton.Tag = Geometry.Parse(DesktopGlyphs.Settings);
+        foreach (var button in new[] { OverviewButton, ApplicationsButton, SessionsButton, ActionsButton, SettingsButton })
+        {
+            button.ApplyTemplate();
+            if (button.Template.FindName("Glyph", button) is Image icon)
+                AttachIconHover(button, icon);
+        }
+        AttachIconHover(PowerMetric, PowerMark);
+        AttachIconHover(TodayMetric, TodayMark);
+        AttachIconHover(AppsHeading, AppsMark);
         _lastPage = OverviewButton;
         AddHandler(Expander.ExpandedEvent, new RoutedEventHandler(DisclosureChanged));
         AddHandler(Expander.CollapsedEvent, new RoutedEventHandler(DisclosureChanged));
@@ -77,11 +103,14 @@ public partial class MainWindow : Window
         _viewModel.BatteryUpdated += BatteryMark.Update;
         UpdatePreferenceSelectors();
         SetChartMode(Chart.InteractionMode);
+        _updates.Changed += RefreshUpdates;
+        RefreshUpdates();
         AppText.LanguageChanged += OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged += OnThemeChanged;
         Closed += (_, _) =>
         {
             if (Application.Current is App current) current.ThemeChanged -= OnThemeChanged;
+            _updates.Dispose();
             AppText.LanguageChanged -= OnLanguageChanged;
         };
 
@@ -185,8 +214,29 @@ public partial class MainWindow : Window
                 new PreferenceChoice(AppLanguage.SimplifiedChinese, "简体中文")
             };
             LanguageSelector.SelectedValue = AppText.CurrentLanguage;
+            CloseActionSelector.ItemsSource = new[]
+            {
+                new PreferenceChoice(CloseAction.Tray, Get("Hide to tray")),
+                new PreferenceChoice(CloseAction.Quit, Get("Quit application"))
+            };
+            CloseActionSelector.SelectedValue = _closeAction;
         }
         finally { _updatingPreferences = false; }
+    }
+
+    private void CloseActionSelector_SelectionChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (_updatingPreferences || CloseActionSelector.SelectedValue is not CloseAction action || action == _closeAction) return;
+        try
+        {
+            _closePreference.Save(action);
+            _closeAction = action;
+        }
+        catch (Exception ex)
+        {
+            CloseActionSelector.SelectedValue = _closeAction;
+            MessageBox.Show(this, ex.Message, Get("Could not save close action"), MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     private void LanguageSelector_SelectionChanged(object sender, SelectionChangedEventArgs args)
@@ -200,12 +250,24 @@ public partial class MainWindow : Window
         }
     }
 
+    private readonly UpdateCheck _updates = new();
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e) => await _updates.ActivateAsync();
+
+    private void RefreshUpdates()
+    {
+        CheckUpdates.IsEnabled = _updates.State != UpdateState.Checking;
+        CheckUpdates.Content = _updates.Caption;
+        UpdateLabel.Text = _updates.Label;
+    }
+
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
         if (_stopping || Dispatcher.HasShutdownStarted) return;
         if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(() => OnLanguageChanged(sender, args)); return; }
         UpdatePreferenceSelectors();
         _viewModel.RefreshLanguage();
+        RefreshUpdates();
         UpdateAutostartButton();
         SetChartMode(Chart.InteractionMode);
         UpdateChartRange();
@@ -267,10 +329,10 @@ public partial class MainWindow : Window
         }
 
         e.Cancel = true;
-        Hide();
+        if (_closeAction == CloseAction.Quit && Application.Current is App app)
+            Dispatcher.InvokeAsync(app.ExitApplication);
+        else Hide();
     }
-
-    private void Preview_Click(object sender, RoutedEventArgs e) => (Application.Current as App)?.ShowPreview();
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -301,6 +363,8 @@ public partial class MainWindow : Window
 
     private void ShowStandbyHistory_Click(object sender, RoutedEventArgs e)
     {
+        MonthPeriod.IsChecked = true;
+        SleepDetails.IsExpanded = true;
         ShowPage(SessionsButton);
         SessionsButton.Focus();
     }
@@ -317,6 +381,7 @@ public partial class MainWindow : Window
             if (content.Visibility == visibility) return;
             content.Visibility = visibility;
             Reveal(content, active);
+            Reveal(button, active);
         }
         ActivatePage(OverviewButton, DashboardPage);
         ActivatePage(ApplicationsButton, ApplicationsPage);
@@ -341,6 +406,83 @@ public partial class MainWindow : Window
     // an unfinished fade so rapidly revisiting a page cannot stack animations.
     private void Reveal(UIElement content, bool entering) =>
         content.BeginAnimation(OpacityProperty, entering && MotionEnabled ? Transition(0.6, 1, 135) : null);
+
+    private static readonly IconCache<ObjectAnimationUsingKeyFrames> IconAnimations = new(path =>
+    {
+        var uri = new Uri("pack://application:,,,/Aniterial/motion/" + System.IO.Path.GetFileName(path));
+        var sheet = new BitmapImage(uri);
+        var animation = new ObjectAnimationUsingKeyFrames
+        {
+            Duration = TimeSpan.FromSeconds((double)IconFrames.Count / IconFrames.Rate),
+            FillBehavior = FillBehavior.Stop
+        };
+        for (var i = 0; i < IconFrames.Count; i++)
+        {
+            var rect = new Int32Rect(IconFrames.X(i), IconFrames.Y(i), IconFrames.Size, IconFrames.Size);
+            var frame = new CroppedBitmap(sheet, rect);
+            var time = TimeSpan.FromSeconds((double)i / IconFrames.Rate);
+            animation.KeyFrames.Add(new DiscreteObjectKeyFrame(frame, KeyTime.FromTimeSpan(time)));
+        }
+        animation.Freeze();
+        return animation;
+    });
+
+    private void AttachIconHover(FrameworkElement host, Image icon)
+    {
+        host.MouseEnter += (_, args) => ReplayIcon(icon, args);
+        host.MouseLeave += (_, args) => ResetIcon(icon, args);
+    }
+
+    private void ReplayIcon(object sender, MouseEventArgs e)
+    {
+        if (MotionEnabled && sender is Image { Tag: string path } icon)
+            icon.BeginAnimation(Image.SourceProperty, IconAnimations.Get(path));
+    }
+
+    private void ResetIcon(object sender, MouseEventArgs e) =>
+        ((Image)sender).BeginAnimation(Image.SourceProperty, null);
+
+    private void PeriodChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (IsLoaded) Reveal((UIElement)sender, (bool)e.NewValue);
+    }
+
+    private void AppLayoutChanged(object sender, SizeChangedEventArgs e) =>
+        EnergyChart.Width = AppEnergyChart.Diameter(e.NewSize.Width, 378);
+
+    private AppEnergySlice? _highlight;
+    private void PieMoved(object sender, MouseEventArgs e) => HighlightSlice(e.GetPosition(PieSectors));
+    private void PieLeft(object sender, MouseEventArgs e) => HighlightSlice(null);
+
+    private void HighlightSlice(Point? point)
+    {
+        var slices = _viewModel.EnergySlices;
+        var index = point is { } p ? AppEnergyChart.HitTest(slices, p.X, p.Y) : -1;
+        var active = index < 0 ? null : slices[index];
+        if (ReferenceEquals(_highlight, active)) return;
+        _highlight = active;
+        SliceName.Visibility = SliceShare.Visibility = active is null ? Visibility.Collapsed : Visibility.Visible;
+        SliceName.Text = active?.Label;
+        SliceShare.Text = active?.Percentage;
+        EnergyChart.ToolTip = active?.Label.Length > 14 ? active.Label : null;
+        if (active is null) PieAmount.SetBinding(TextBlock.TextProperty, nameof(MainViewModel.EnergyTotal));
+        else PieAmount.Text = active.Amount;
+        for (var i = 0; i < slices.Count; i++)
+        {
+            if (PieSectors.ItemContainerGenerator.ContainerFromIndex(i) is not UIElement sector) continue;
+            var opacity = index < 0 || index == i ? 1 : .36;
+            var from = sector.Opacity;
+            sector.Opacity = opacity;
+            sector.BeginAnimation(OpacityProperty, MotionEnabled ? Transition(from, opacity, 120) : null);
+        }
+    }
+
+    private void GroupApps_Click(object sender, RoutedEventArgs e)
+    {
+        if (AppsGrid.HasItems) AppsGrid.ScrollIntoView(AppsGrid.Items[0]);
+        Reveal(EnergyChart, true);
+        Reveal(AppsGrid, true);
+    }
 
     private void DisclosureChanged(object sender, RoutedEventArgs e)
     {
@@ -378,6 +520,20 @@ public partial class MainWindow : Window
             _lastPage.Focus();
             RefreshIfVisible();
         }
+    }
+
+    private void TrayHoverPreview_Click(object sender, RoutedEventArgs e)
+    {
+        var enabled = TrayPreviewEnabled;
+        try { _recordingPreference.SaveTrayPreview(enabled); }
+        catch (Exception ex)
+        {
+            TrayHoverPreview.IsChecked = !enabled;
+            MessageBox.Show(this, ex.Message, Get("Could not update tray preview"), MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        (Application.Current as App)?.RefreshTrayPreview();
+        SlideSwitch(TrayHoverPreview);
     }
 
     private void StandbyAlerts_Click(object sender, RoutedEventArgs e)
@@ -562,7 +718,11 @@ public partial class MainWindow : Window
     private void ResetChart_Click(object sender, RoutedEventArgs e) => Chart.ResetView();
     private void FollowLive_Click(object sender, RoutedEventArgs e) => Chart.FollowLive();
     private void FitSelection_Click(object sender, RoutedEventArgs e) => Chart.ZoomToSelection();
-    private void ClearSelection_Click(object sender, RoutedEventArgs e) => Chart.ClearSelection();
+    private void ClearSelection_Click(object sender, RoutedEventArgs e)
+    {
+        Chart.ClearSelection();
+        Chart.Focus();
+    }
     private void UpdateChartRange()
     {
         var range = Chart.VisibleRange;
@@ -570,16 +730,22 @@ public partial class MainWindow : Window
         var fullRange = !Chart.CanPanEarlier && !Chart.CanPanLater;
         var boundary = fullRange ? Get("All today's data fits; zoom in to pan") :
             !Chart.CanPanEarlier ? Get("At the earliest recorded data") : !Chart.CanPanLater ? Get("At the latest recorded data") : Get("Earlier and later data available");
-        ChartRange.Text = !hasSamples ? Get("No recorded samples today") :
-            Format("{0:HH:mm:ss} – {1:HH:mm:ss} · {2:N0} original samples · ", range.Start.ToLocalTime(), range.End.ToLocalTime(), Chart.Samples.Count) +
-            (Chart.IsFollowingLive ? Get("following live") : Get("paused view")) + $" · {boundary}";
+        ChartRange.Text = OverviewReadings.Range(range, Chart.Samples.Count, Chart.Selection);
+        FollowButton.ToolTip = hasSamples ? Format("{0:N0} samples", Chart.Samples.Count) + " · " + boundary : null;
         EarlierMenuItem.IsEnabled = hasSamples && Chart.CanPanEarlier;
         LaterMenuItem.IsEnabled = hasSamples && Chart.CanPanLater;
-        FollowButton.Content = Chart.IsFollowingLive ? Get("Following live ✓") : Get("Follow live");
+        ChartRange.Visibility = FollowButton.Visibility = hasSamples ? Visibility.Visible : Visibility.Collapsed;
+        var live = Chart.IsFollowingLive && hasSamples;
+        FollowButton.Content = Get(live ? "Live ✓" : "Resume live");
+        FollowButton.SetResourceReference(BackgroundProperty, live ? "SelectionBrush" : "CardBrush");
     }
     private void UpdateSelectionSummary()
     {
-        SelectionSummary.Visibility = _selectionError is null && Chart.Selection is not null ? Visibility.Visible : Visibility.Collapsed;
+        ChartRange.Text = OverviewReadings.Range(Chart.VisibleRange, Chart.Samples.Count, Chart.Selection);
+        var show = _selectionError is null && Chart.Selection is not null;
+        if (show != (SelectionResults.Visibility == Visibility.Visible))
+            Reveal(SelectionResults, show);
+        SelectionResults.Visibility = SelectionSummary.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         SelectionValidation.Visibility = _selectionError is null ? Visibility.Collapsed : Visibility.Visible;
         if (_selectionError is not null)
         {
@@ -598,14 +764,15 @@ public partial class MainWindow : Window
             SelectionStart.Text = stats.Start.ToLocalTime().ToString("HH:mm:ss");
             SelectionEnd.Text = stats.End.ToLocalTime().ToString("HH:mm:ss");
         }
-        var energy = stats.CoveredSeconds > 0
-            ? Format("net {0:+0.000;-0.000;0.000} Wh · used {1:0.000} Wh · charged {2:0.000} Wh · avg {3:0.00} W", stats.NetEnergyWh, stats.DischargeEnergyWh, stats.ChargeEnergyWh, stats.AverageWatts)
-            : Get("No continuous power readings in this range");
-        SelectionSummary.Text = Format("{0:N0} points · {1} · {2}\nCoverage {3:P1} ({4})", stats.SampleCount,
-                ReportBuilder.FormatDuration(stats.DurationSeconds), energy, stats.Coverage, ReportBuilder.FormatDuration(stats.CoveredSeconds)) +
-            (stats.Coverage < 1 ? Get(" · partial") : "") +
-            (stats.MinimumWatts is { } min && stats.MaximumWatts is { } max ? Format(" · min {0:0.00} / max {1:0.00} W", min, max) : "");
+        var readings = SelectionReadings.From(stats);
+        SelectionDuration.Text = readings.Duration;
+        SelectionNet.Text = readings.Net;
+        SelectionAverage.Text = readings.Average;
+        SelectionCoverage.Text = readings.Coverage;
+        SelectionCoverage.SetResourceReference(TextBlock.ForegroundProperty, stats.Coverage < 1 ? "OrangeBrush" : "TextBrush");
+        SelectionResults.ToolTip = SelectionSummary.Text = readings.Details;
     }
+
     private void CalculateSelection_Click(object sender, RoutedEventArgs e)
     {
         string[] formats = ["H:mm", "HH:mm", "H:mm:ss", "HH:mm:ss"];

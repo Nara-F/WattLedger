@@ -1,6 +1,6 @@
 # Security policy
 
-WattLedger is a local-only desktop tool. It does not open network connections, does not require a kernel driver, and does not request administrator rights.
+WattLedger records data locally without a kernel driver or administrator rights. Only an explicit update check contacts the GitHub Releases API. The desktop validates stable version tags and offers a fixed repository link. It never downloads or runs an update automatically.
 
 If you find a security issue:
 

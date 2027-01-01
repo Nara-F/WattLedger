@@ -173,16 +173,25 @@ jobs:
 
   checksums:
     needs: [windows, linux]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: packaging/windows
+
+      - name: Install the Windows installer compiler
+        run: sudo apt-get update && sudo apt-get install -y nsis
+
       - name: Download this run's published binaries
         uses: actions/download-artifact@v4
         with:
           pattern: wattledger-*
           path: dist
 
-      - name: Assemble the five downloads and hash the final files
+      - name: Assemble the six downloads and hash the final files
         shell: bash
         run: |
           set -euo pipefail
@@ -205,7 +214,12 @@ jobs:
             echo "::error::Debian package version $version differs from the release tag"
             exit 1
           fi
-          sha256sum *.zip *.deb | tee checksums.txt
+          makensis -INPUTCHARSET UTF8 -DVERSION="$version" \
+            -DPAYLOAD="$PWD/../wattledger-desktop-win-x64" \
+            -DOUTPUT="$PWD/wattledger-setup-win-x64.exe" \
+            "$GITHUB_WORKSPACE/packaging/windows/setup.nsi"
+          test -s wattledger-setup-win-x64.exe
+          sha256sum *.zip *.deb *.exe | tee checksums.txt
 
       - name: Save the exact release files for inspection and publication
         uses: actions/upload-artifact@v4

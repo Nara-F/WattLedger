@@ -527,6 +527,27 @@ public sealed class LedgerDatabase
         transaction.Commit();
     }
 
+    /// <summary>Stream minute weights so the desktop can match CPU usage to concurrent discharge.</summary>
+    public IEnumerable<AppCpuSample> GetAppCpuSamples(DateTimeOffset from, DateTimeOffset to)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT minute, app_name, cpu_seconds, process_count, windows
+            FROM app_cpu_samples
+            WHERE minute >= $from AND minute <= $to
+            ORDER BY minute;
+            """;
+        command.Parameters.AddWithValue("$from", from.ToUnixTimeMilliseconds());
+        command.Parameters.AddWithValue("$to", to.ToUnixTimeMilliseconds());
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            yield return new AppCpuSample(DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(0)),
+                reader.GetString(1), reader.GetDouble(2), reader.GetInt32(3), reader.GetInt32(4));
+        }
+    }
+
     public IReadOnlyList<AppCpuTotal> GetAppCpuTotals(DateTimeOffset from, DateTimeOffset to)
     {
         using var connection = Open();

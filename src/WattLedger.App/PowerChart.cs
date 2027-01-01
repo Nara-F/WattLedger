@@ -344,6 +344,12 @@ public sealed class PowerChart : FrameworkElement
         var layout = EnsureLayout();
         var gridPen = _gridPen!;
         context.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        if (_samples.Length == 0)
+        {
+            var empty = Text(AppText.Get("No recorded samples today"), 13);
+            context.DrawText(empty, new Point((ActualWidth - empty.Width) / 2, (ActualHeight - empty.Height) / 2));
+            return;
+        }
         for (var i = 0; i <= 5; i++)
         {
             var y = layout.PlotTop + (layout.PlotBottom - layout.PlotTop) * i / 5;
@@ -351,8 +357,6 @@ public sealed class PowerChart : FrameworkElement
         }
         context.DrawLine(_zeroPen!,
             new Point(layout.PlotLeft, layout.ZeroY), new Point(layout.PlotRight, layout.ZeroY));
-        foreach (var tick in layout.TimeTicks)
-            context.DrawLine(gridPen, new Point(tick.X, layout.PlotTop), new Point(tick.X, layout.PlotBottom));
         foreach (var item in _labels) context.DrawText(item.Text, item.Position);
         context.PushClip(new RectangleGeometry(new Rect(layout.PlotLeft, layout.PlotTop,
             layout.PlotRight - layout.PlotLeft, layout.PlotBottom - layout.PlotTop)));

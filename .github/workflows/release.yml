@@ -10,6 +10,7 @@ on:
       - '.github/workflows/release.yml'
       - '.github/workflows/package.yml'
       - 'tools/*release*.py'
+      - 'packaging/windows/**'
 
 permissions:
   contents: read
@@ -110,4 +111,4 @@ jobs:
             --target "$GITHUB_SHA" --title "WattLedger $tag" --notes-file RELEASE_BODY.md \
             wattledger-cli-win-x64.zip wattledger-desktop-win-x64.zip \
             wattledger-cli-linux-x64.zip wattledger-desktop-linux-x64.zip \
-            wattledger-linux-x64.deb checksums.txt
+            wattledger-linux-x64.deb wattledger-setup-win-x64.exe checksums.txt

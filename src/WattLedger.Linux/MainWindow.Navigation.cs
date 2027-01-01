@@ -1,5 +1,7 @@
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
 using WattLedger.Desktop;
@@ -13,8 +15,8 @@ internal sealed partial class MainWindow
     private readonly ScrollViewer _applications = new() { IsVisible = false };
     private readonly ScrollViewer _sessions = new() { IsVisible = false };
     private readonly Dictionary<Page, Button> _navigation = [];
-    private readonly TextBlock _heading = ValueText("Overview", 24, "TextBrush");
-    private readonly BatteryGlyph _batteryMark = new() { Width = 68, Height = 36, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _heading = ValueText("Overview", 26, "TextBrush");
+    private readonly BatteryGlyph _batteryMark = new() { Width = 60, Height = 32, VerticalAlignment = VerticalAlignment.Center };
     private readonly Button _done = new()
     {
         Name = "CloseSettings",
@@ -34,12 +36,14 @@ internal sealed partial class MainWindow
         _page = page;
         _heading.Text = AppText.Get(page.ToString());
         _dashboard.IsVisible = page == Page.Overview;
+        _powerState.IsVisible = _powerStateDot.IsVisible = page == Page.Overview;
+        if (_page != Page.Applications) HighlightSlice(null);
         _applications.IsVisible = page == Page.Applications;
-        _sessions.IsVisible = page == Page.Sessions;
+        _periodSelector.IsVisible = _sessions.IsVisible = page == Page.Sessions;
         _settings.IsVisible = _done.IsVisible = page == Page.Settings;
         foreach (var (key, button) in _navigation)
         {
-            button.Background = key == page ? Brush("SelectionBrush") : Brushes.Transparent;
+            button.Classes.Set("selected", key == page);
             button.FontWeight = key == page ? FontWeight.SemiBold : FontWeight.Normal;
         }
         if (page == Page.Settings) UpdateStartup();
@@ -48,18 +52,22 @@ internal sealed partial class MainWindow
 
     private Control CreateContent()
     {
-        _dashboard.Content = new StackPanel
+        var chart = CreateChartPanel();
+        Grid.SetRow(_standbyWarning, 1);
+        Grid.SetRow(chart, 2);
+        Grid.SetRow(_platformStatus, 3);
+        _standbyWarning.Margin = new Thickness(0, 0, 0, 16);
+        _platformStatus.Margin = new Thickness(0, 12, 0, 0);
+        _dashboard.Content = new Grid
         {
-            Spacing = 16,
-            Children = { CreateMetrics(), _standbyWarning, CreateChartPanel(), _platformStatus }
+            RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"),
+            Children = { CreateMetrics(), _standbyWarning, chart, _platformStatus }
         };
-        _applications.VerticalContentAlignment = _sessions.VerticalContentAlignment = VerticalAlignment.Top;
+        _sessions.VerticalContentAlignment = VerticalAlignment.Top;
+        _applications.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
         _applications.Content = CreateAppsPanel();
-        _sessions.Content = new StackPanel
-        {
-            Spacing = 16,
-            Children = { CreateHistoryPanel(), CreateLedgerPanel() }
-        };
+        _sessions.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+        _sessions.Content = CreateHistoryPanel();
         _settings.Content = CreateSettings();
         var pages = new Grid { Children = { _dashboard, _applications, _sessions, _settings } };
         foreach (var page in pages.Children) page.Classes.Add("page");
@@ -93,34 +101,34 @@ internal sealed partial class MainWindow
         _done.Click += (_, _) => ShowSettings(false);
         _heading.VerticalAlignment = VerticalAlignment.Center;
         _powerState.FontSize = 13;
-        _powerState.FontWeight = FontWeight.SemiBold;
-        _powerState.Foreground = Brush("BlueBrush");
-        _status.TextAlignment = TextAlignment.Right;
-        _status.TextWrapping = TextWrapping.NoWrap;
+        _powerState.Foreground = Brush("MutedBrush");
         _status.TextTrimming = TextTrimming.CharacterEllipsis;
-        _status.Bind(ToolTip.TipProperty, new Avalonia.Data.Binding(nameof(TextBlock.Text)) { Source = _status });
-        var status = new StackPanel
+        _status.TextWrapping = TextWrapping.NoWrap;
+        _status.VerticalAlignment = VerticalAlignment.Center;
+        _status.TextAlignment = TextAlignment.Right;
+        _status.Bind(ToolTip.TipProperty, new Binding(nameof(TextBlock.Text)) { Source = _status });
+        var state = new StackPanel
         {
-            Spacing = 3,
-            Children =
-            {
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    Spacing = 7,
-                    Children = { _powerStateDot, _powerState }
-                },
-                _status
-            }
+            Orientation = Orientation.Horizontal,
+            Spacing = 7,
+            Children = { _powerStateDot, _powerState }
+        };
+        Grid.SetColumn(state, 1);
+        var status = new Grid
+        {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
+            ColumnSpacing = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Children = { _status, state }
         };
         Grid.SetColumn(status, 1);
         Grid.SetColumn(_done, 2);
+        Grid.SetColumn(_periodSelector, 2);
         return new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
             ColumnSpacing = 12,
-            Children = { _heading, status, _done }
+            Children = { _heading, status, _done, _periodSelector }
         };
     }
 
@@ -159,9 +167,9 @@ internal sealed partial class MainWindow
             }
         };
         _sidebarLabels.Add((TextBlock)brand.Children[1]);
-        Button Link(Page page, string path)
+        Button Link(Page page, string icon)
         {
-            var button = SidebarButton(page.ToString(), path, () => Navigate(page));
+            var button = SidebarButton(page.ToString(), icon, () => Navigate(page));
             button.Name = page == Page.Settings ? "OpenSettings" : page + "Button";
             _navigation.Add(page, button);
             return button;
@@ -173,12 +181,12 @@ internal sealed partial class MainWindow
             Children =
             {
                 brand,
-                Link(Page.Overview, DesktopGlyphs.Overview),
-                Link(Page.Applications, DesktopGlyphs.Applications),
-                Link(Page.Sessions, DesktopGlyphs.Sessions)
+                Link(Page.Overview, "Activity"),
+                Link(Page.Applications, "mi_apps"),
+                Link(Page.Sessions, "History")
             }
         };
-        var actions = SidebarButton("Actions", DesktopGlyphs.Actions);
+        var actions = SidebarButton("Actions", "More");
         var menu = CreateApplicationMenu();
         actions.ContextMenu = menu;
         actions.Click += (_, _) => menu.Open(actions);
@@ -187,10 +195,9 @@ internal sealed partial class MainWindow
             Spacing = 4,
             Children =
             {
-                SidebarButton("Quick preview", DesktopGlyphs.Preview, ShowPreview),
                 actions,
                 new Border { Height = 1, Background = Brush("BorderBrush"), Margin = new Thickness(10, 8) },
-                Link(Page.Settings, DesktopGlyphs.Settings)
+                Link(Page.Settings, "Settings")
             }
         };
         Grid.SetRow(utilities, 1);
@@ -205,19 +212,18 @@ internal sealed partial class MainWindow
         };
     }
 
-    private Button SidebarButton(string label, string path, Action? action = null)
+    private Button SidebarButton(string label, string icon, Action? action = null)
     {
         var title = new TextBlock { [!TextBlock.TextProperty] = Localized(label), VerticalAlignment = VerticalAlignment.Center };
         _sidebarLabels.Add(title);
         var button = new Button
         {
             Foreground = Brush("TextBrush"),
-            Background = Brushes.Transparent,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Left,
-            Height = 36,
+            Height = 40,
             CornerRadius = new CornerRadius(9),
-            Padding = new Thickness(12, 0),
+            Padding = new Thickness(8, 0),
             FontSize = 14,
             Content = new StackPanel
             {
@@ -225,74 +231,64 @@ internal sealed partial class MainWindow
                 Spacing = 10,
                 Children =
                 {
-                    new Avalonia.Controls.Shapes.Path
-                    {
-                        Width = 20,
-                        Height = 20,
-                        Data = Geometry.Parse(path),
-                        Stroke = Brush("BlueBrush"),
-                        StrokeThickness = 1.8,
-                        Stretch = Stretch.Uniform
-                    },
+                    Aniterial.Icon(icon, 26),
                     title
                 }
             }
         };
-        button.Bind(Avalonia.Automation.AutomationProperties.NameProperty, Localized(label));
+        button.Classes.Add("navigation");
+        button.Classes.Add("iconHost");
+        button.Bind(AutomationProperties.NameProperty, Localized(label));
         button.Bind(ToolTip.TipProperty, Localized(label));
         if (action is not null) button.Click += (_, _) => action();
         return button;
     }
 
-
     private Control CreateMetrics()
     {
-        _remaining.Margin = new Thickness(0, 0, 8, 0);
-        _remainingDetail.VerticalAlignment = VerticalAlignment.Center;
-        var battery = new StackPanel
+        static Control Metric(int column, Control icon, TextBlock reading, TextBlock caption, TextBlock detail)
         {
-            Spacing = 5,
-            Margin = new Thickness(0, 0, 14, 0),
-            Children =
+            caption.TextAlignment = TextAlignment.Center;
+            reading.VerticalAlignment = VerticalAlignment.Center;
+            var value = new StackPanel
             {
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 12,
-                    Children = { _batteryMark, _battery }
-                },
-                new WrapPanel { Children = { _remaining, _remainingDetail } },
-                _batteryDetail
-            }
-        };
-        static Border Metric(int column, string label, TextBlock value, TextBlock detail)
-        {
-            var item = new Border
+                Orientation = Orientation.Horizontal,
+                Spacing = 10,
+                Children = { icon, reading }
+            };
+            var stack = new StackPanel
             {
-                BorderBrush = Brush("BorderBrush"),
-                BorderThickness = new Thickness(1, 0, 0, 0),
-                Padding = new Thickness(20, 0, 8, 0),
-                Child = new StackPanel
+                Spacing = 4,
+                Margin = new Thickness(10, 0),
+                Background = Brushes.Transparent,
+                Children =
                 {
-                    Spacing = 6,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Children = { ValueText(label, 13, "MutedBrush"), value, detail }
+                    new Viewbox
+                    {
+                        Height = 52,
+                        StretchDirection = StretchDirection.DownOnly,
+                        HorizontalAlignment = HorizontalAlignment.Center,
+                        Child = value
+                    },
+                    caption
                 }
             };
-            Grid.SetColumn(item, column);
-            return item;
+            stack.Classes.Add("iconHost");
+            stack.Bind(ToolTip.TipProperty, new Binding(nameof(TextBlock.Text)) { Source = detail });
+            reading.Bind(AutomationProperties.HelpTextProperty, new Binding(nameof(TextBlock.Text)) { Source = detail });
+            Grid.SetColumn(stack, column);
+            return stack;
         }
-        var card = PanelBorder(new Grid
+        return new Grid
         {
-            ColumnDefinitions = new ColumnDefinitions("1.4*,1.05*,*"),
+            ColumnDefinitions = new ColumnDefinitions("1.15*,*,*"),
+            Margin = new Thickness(0, 8, 0, 30),
             Children =
             {
-                battery,
-                Metric(1, "Live power", _power, _powerDetail),
-                Metric(2, "Today", _today, _todayDetail)
+                Metric(0, _batteryMark, _battery, _remaining, _batteryDetail),
+                Metric(1, Aniterial.Icon("Bolt", 40), _power, DetailText("Live power"), _powerDetail),
+                Metric(2, Aniterial.Icon("mi_bar_chart", 40), _today, DetailText("Used today"), _todayDetail)
             }
-        });
-        card.Padding = new Thickness(18, 16);
-        return card;
+        };
     }
 }

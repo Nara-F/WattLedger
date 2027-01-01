@@ -1,10 +1,8 @@
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Interop;
 using System.Windows.Media;
 using Hardcodet.Wpf.TaskbarNotification;
 using Microsoft.Win32;
@@ -12,7 +10,6 @@ using WattLedger.Core.Engine;
 using WattLedger.Core.Models;
 using WattLedger.Core.Reporting;
 using WattLedger.Desktop;
-using PixelPoint = System.Drawing.Point;
 using static WattLedger.Desktop.AppText;
 
 namespace WattLedger.App;
@@ -27,10 +24,6 @@ public partial class App : Application
     private MainWindow? _window;
     private TaskbarIcon? _tray;
     private MenuItem? _trayStatus;
-    private PreviewWindow? _preview;
-    private PixelPoint? _trayPoint;
-    private PixelPoint? _previewAnchor;
-    private bool _previewMoved;
     private bool _samplingError;
     private Task<bool>? _startupTask;
     private bool _exiting;
@@ -67,6 +60,7 @@ public partial class App : Application
             _window = new MainWindow(_service);
             MainWindow = _window;
             _tray = CreateTrayIcon();
+            RefreshTrayPreview();
 
             _activationWait = ThreadPool.RegisterWaitForSingleObject(
                 _activation, (_, _) => Dispatcher.InvokeAsync(ShowMainWindow), null,
@@ -120,55 +114,7 @@ public partial class App : Application
     public void ShowMainWindow()
     {
         if (_exiting) return;
-        _preview?.Close();
         _window?.ShowFromTray();
-    }
-
-    internal void ShowPreview() => OpenPreview(null);
-
-    private void ShowTrayPreview() => OpenPreview(_trayPoint ?? PreviewPlacement.Cursor());
-
-    private void OpenPreview(PixelPoint? anchor)
-    {
-        if (_exiting) return;
-        _previewAnchor = anchor;
-        _previewMoved = false;
-        if (_preview is null)
-        {
-            _preview = new PreviewWindow();
-            _preview.Closed += (_, _) => _preview = null;
-            _preview.Deactivated += (_, _) =>
-            {
-                // A tray preview is transient. The sidebar opens a movable reference panel.
-                var panel = _preview;
-                Dispatcher.InvokeAsync(() =>
-                {
-                    if (_previewAnchor.HasValue && ReferenceEquals(panel, _preview) &&
-                        panel is { IsVisible: true, IsActive: false } && !_exiting) panel.Close();
-                });
-            };
-            // A drag across displays takes precedence over the original tray anchor.
-            _preview.LocationChanged += (_, _) =>
-            {
-                if (Mouse.LeftButton == MouseButtonState.Pressed) _previewMoved = true;
-            };
-            // Localized text, sampling state and mixed-DPI monitors can all resize the panel.
-            _preview.SizeChanged += (_, _) => Dispatcher.InvokeAsync(PlacePreview);
-            _preview.DpiChanged += (_, _) => Dispatcher.InvokeAsync(PlacePreview);
-        }
-
-        var panel = _preview;
-        panel.Refresh(QuickPreview.From(_service?.Latest, _startupFailureMessage is not null, _samplingError));
-        if (panel.WindowState == WindowState.Minimized) panel.WindowState = WindowState.Normal;
-        if (!panel.IsVisible) panel.Show();
-        PlacePreview();
-        panel.Activate();
-    }
-
-    private void PlacePreview()
-    {
-        if (_preview is { IsVisible: true } panel && !_exiting && !_previewMoved)
-            PreviewPlacement.Position(panel, _window, _previewAnchor);
     }
 
     public async void ExitApplication()
@@ -177,7 +123,6 @@ public partial class App : Application
         _exiting = true;
         try
         {
-            _preview?.Close();
             // Finish database readers before disposing the shared service on shutdown.
             if (_window is not null) await _window.StopBackgroundWorkAsync();
             _window?.AllowClose();
@@ -199,13 +144,10 @@ public partial class App : Application
             Visibility = Visibility.Visible,
             // Hardcodet defers the single-click command until the system double-click
             // interval expires and cancels it on a double-click.
-            LeftClickCommand = new TrayCommand(ShowTrayPreview)
+            LeftClickCommand = new TrayCommand(ShowMainWindow)
         };
 
-        // Capture the actual click, not the pointer's location after menu navigation.
-        tray.TrayLeftMouseUp += (_, _) => _trayPoint = PreviewPlacement.Cursor();
         tray.TrayMouseDoubleClick += (_, _) => ShowMainWindow();
-        tray.PreviewTrayContextMenuOpen += (_, _) => _trayPoint = PreviewPlacement.Cursor();
         tray.ContextMenu = CreateTrayMenu();
         return tray;
     }
@@ -232,7 +174,6 @@ public partial class App : Application
         _trayStatus.SetResourceReference(Control.ForegroundProperty, "MutedBrush");
         menu.Items.Add(_trayStatus);
         menu.Items.Add(new Separator());
-        AddItem("Quick preview", DesktopGlyphs.Preview, ShowTrayPreview);
         AddItem("Open WattLedger", DesktopGlyphs.Overview, ShowMainWindow);
         var hideItem = AddItem("Hide window", DesktopGlyphs.Hide, () => _window?.HideToTray());
         AddItem("Settings", DesktopGlyphs.Settings, () =>
@@ -299,12 +240,21 @@ public partial class App : Application
         UpdateTrayTooltip(_service?.Latest);
     }
 
+    internal void RefreshTrayPreview()
+    {
+        if (_tray is null) return;
+        _tray.TrayToolTip = _window?.TrayPreviewEnabled == true
+            ? new TextBlock { FontSize = 14, LineHeight = 22, Margin = new Thickness(10, 6, 10, 6) }
+            : null;
+        UpdateTrayTooltip(_service?.Latest);
+    }
+
     private void UpdateTrayTooltip(LedgerStatus? status)
     {
         if (_exiting || _tray is null) return;
-        _preview?.Refresh(QuickPreview.From(status, _startupFailureMessage is not null, _samplingError));
         var text = TrayStatus.Describe(status, _startupFailureMessage is not null, _samplingError);
-        if (_tray.ToolTipText != text) _tray.ToolTipText = text;
+        if (_tray.TrayToolTip is TextBlock hoverText)
+            hoverText.Text = QuickPreview.From(status, _startupFailureMessage is not null, _samplingError).PanelText;
         if (_trayStatus is not null) _trayStatus.Header = text;
     }
 
@@ -404,80 +354,4 @@ public partial class App : Application
         _mutex?.Dispose();
         base.OnExit(e);
     }
-}
-
-/// <summary>Keep HWND, cursor and work area in the same screen coordinates, including negative origins.</summary>
-internal static class PreviewPlacement
-{
-    public static PixelPoint? Cursor() => GetCursorPos(out var point) ? point : null;
-
-    public static void Position(Window panel, Window? dashboard, PixelPoint? tray)
-    {
-        var handle = new WindowInteropHelper(panel).Handle;
-        if (!GetWindowRect(handle, out var bounds)) return;
-        PixelPoint anchor;
-        if (tray is { } point) anchor = point;
-        else if (dashboard is { IsVisible: true } && GetWindowRect(new WindowInteropHelper(dashboard).Handle, out var owner))
-            anchor = new PixelPoint((owner.Left + owner.Right) / 2, (owner.Top + owner.Bottom) / 2);
-        else return;
-
-        const uint nearest = 2;
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (!GetMonitorInfo(MonitorFromPoint(anchor, nearest), ref info)) return;
-        var work = info.Work;
-        var width = bounds.Right - bounds.Left;
-        var height = bounds.Bottom - bounds.Top;
-        var gap = (int)Math.Round(10 * VisualTreeHelper.GetDpi(panel).DpiScaleX);
-        var x = anchor.X - width / 2;
-        var y = anchor.Y - height / 2;
-        if (tray.HasValue)
-        {
-            // Place beside vertical taskbars, above/below horizontal ones.
-            if (anchor.X < work.Left) x = work.Left + gap;
-            else if (anchor.X >= work.Right) x = work.Right - width - gap;
-            else y = anchor.Y < (work.Top + work.Bottom) / 2 ? anchor.Y + gap : anchor.Y - height - gap;
-        }
-
-        static int Fit(int value, int size, int start, int end, int margin)
-        {
-            var spare = Math.Max(0, end - start - size);
-            var inset = Math.Min(margin, spare / 2);
-            return Math.Clamp(value, start + inset, start + spare - inset);
-        }
-
-        x = Fit(x, width, work.Left, work.Right, gap);
-        y = Fit(y, height, work.Top, work.Bottom, gap);
-        const uint noSizeOrZOrderOrActivate = 0x0001 | 0x0004 | 0x0010;
-        if (x != bounds.Left || y != bounds.Top)
-            SetWindowPos(handle, IntPtr.Zero, x, y, 0, 0, noSizeOrZOrderOrActivate);
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct NativeRect
-    {
-        public int Left, Top, Right, Bottom;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MonitorInfo
-    {
-        public int Size;
-        public NativeRect Monitor, Work;
-        public uint Flags;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern bool GetCursorPos(out PixelPoint point);
-
-    [DllImport("user32.dll")]
-    private static extern nint MonitorFromPoint(PixelPoint point, uint flags);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
-
-    [DllImport("user32.dll")]
-    private static extern bool GetWindowRect(nint window, out NativeRect rect);
-
-    [DllImport("user32.dll")]
-    private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 }
