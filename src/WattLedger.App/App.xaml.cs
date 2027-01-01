@@ -352,6 +352,7 @@ public partial class App : Application
         }
 
         _mutex?.Dispose();
+        UpdateTarget.RestartIfRequested();
         base.OnExit(e);
     }
 }

@@ -415,7 +415,7 @@ public sealed class SettingsPageTests
         window.MouseMove(new Point(2, 2));
     }
 
-    private static void Capture(Window window, string name)
+    internal static void Capture(Window window, string name)
     {
         if (Environment.GetEnvironmentVariable("WATTLEDGER_SETTINGS_SCREENSHOT_DIR") is not { Length: > 0 } directory) return;
         Dispatcher.UIThread.RunJobs();

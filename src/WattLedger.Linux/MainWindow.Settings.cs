@@ -10,7 +10,7 @@ namespace WattLedger.Linux;
 
 internal sealed partial class MainWindow
 {
-    private readonly UpdateCheck _updates = new();
+    private readonly UpdateCheck _updates;
     private readonly Button _checkUpdates = new() { Name = "CheckUpdates" };
     private readonly TextBlock _updateLabel = DetailText("");
     private readonly ClosePreference _closePreference;
@@ -153,6 +153,7 @@ internal sealed partial class MainWindow
         _checkUpdates.Classes.Add("command");
         _checkUpdates.Click += async (_, _) => await _updates.ActivateAsync();
         _updates.Changed += RefreshUpdates;
+        _updates.ExitRequested += Quit;
         RefreshUpdates();
         Grid.SetColumn(_checkUpdates, 1);
         _updateLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -191,7 +192,7 @@ internal sealed partial class MainWindow
 
     private void RefreshUpdates()
     {
-        _checkUpdates.IsEnabled = _updates.State != UpdateState.Checking;
+        _checkUpdates.IsEnabled = _updates.CanActivate;
         _checkUpdates.Content = _updates.Caption;
         _updateLabel.Text = _updates.Label;
     }

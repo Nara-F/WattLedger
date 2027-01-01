@@ -1,6 +1,6 @@
 # Security policy
 
-WattLedger records data locally without a kernel driver or administrator rights. Only an explicit update check contacts the GitHub Releases API. The desktop validates stable version tags and offers a fixed repository link. It never downloads or runs an update automatically.
+WattLedger records data locally without a kernel driver or administrator rights. An explicit update check requests stable release metadata from the GitHub Releases API. Download and installation require a separate user action. The desktop constructs a project URL from a validated version and a fixed asset name, restricts redirects to GitHub release hosts, and verifies the byte count and SHA-256 digest before installation. The digest comes from the same GitHub release as the package. It checks integrity and does not provide an independent publisher signature.
 
 If you find a security issue:
 

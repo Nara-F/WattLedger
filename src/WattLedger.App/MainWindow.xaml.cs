@@ -104,6 +104,7 @@ public partial class MainWindow : Window
         UpdatePreferenceSelectors();
         SetChartMode(Chart.InteractionMode);
         _updates.Changed += RefreshUpdates;
+        _updates.ExitRequested += () => ((App)Application.Current).ExitApplication();
         RefreshUpdates();
         AppText.LanguageChanged += OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged += OnThemeChanged;
@@ -256,7 +257,7 @@ public partial class MainWindow : Window
 
     private void RefreshUpdates()
     {
-        CheckUpdates.IsEnabled = _updates.State != UpdateState.Checking;
+        CheckUpdates.IsEnabled = _updates.CanActivate;
         CheckUpdates.Content = _updates.Caption;
         UpdateLabel.Text = _updates.Label;
     }
@@ -599,6 +600,7 @@ public partial class MainWindow : Window
     public async Task StopBackgroundWorkAsync()
     {
         _stopping = true;
+        await _updates.StopAsync();
         _liveTimer?.Stop();
         _reportTimer?.Stop();
         try

@@ -36,3 +36,11 @@ makensis -INPUTCHARSET UTF8 -DVERSION=0.5.0 \
 ```
 
 Check that the installer opens in English and Simplified Chinese, adds one Start menu shortcut and launches the app. Compare the installed executable with the ZIP. Test reinstall and uninstall from a disposable Windows user profile with sample history. The installer and uninstaller accept `/S` for unattended tests. A silent installation skips launching the app. Use the workflow output for publication.
+
+## In-app update checks
+
+Keep all six stable asset names and confirm that GitHub reports an uploaded state, positive size and SHA-256 digest for each. Test on disposable profiles with a previous updater-enabled desktop build. Check cancellation during download, failure on an invalid digest, normal shutdown and successful relaunch. Leave a sample ledger and nondefault preferences in place to check preservation.
+
+- For a per-user Windows install, verify that `/UPDATE` skips the welcome screen, waits for the old instance and reopens WattLedger.
+- For Debian or Ubuntu, verify both declined and accepted graphical PolicyKit authorization. Confirm the package version after APT finishes.
+- For portable installations, check that the desktop executable updates in its original directory and an unwritable location fails safely.

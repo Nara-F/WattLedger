@@ -2,6 +2,7 @@
 Target amd64-unicode
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
+!include "FileFunc.nsh"
 
 !define APPDIR "$LOCALAPPDATA\Programs\WattLedger"
 !define ARP "Software\Microsoft\Windows\CurrentVersion\Uninstall\WattLedger"
@@ -30,6 +31,7 @@ VIAddVersionKey "LegalCopyright" "WattLedger contributors (MIT)"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "sidebar.bmp"
 !define MUI_WELCOMEPAGE_TITLE "$(SetupTitle)"
 !define MUI_WELCOMEPAGE_TEXT "$(SetupBody)"
+!define MUI_PAGE_CUSTOMFUNCTION_PRE UpdateInPlace
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_UNCONFIRMPAGE_TEXT_TOP "$(RemoveBody)"
@@ -58,6 +60,25 @@ LangString Failed ${LANG_SIMPCHINESE} "安装未完成。请检查磁盘空间�
       Abort
     ${EndIf}
 !macroend
+
+Function UpdateInPlace
+  ; The desktop has already obtained confirmation. Give its recorder time to close.
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/UPDATE" $1
+  IfErrors normal
+  StrCpy $2 100
+  waitForExit:
+    System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\WattLedger.SingleInstance") p.r0'
+    IntCmp $0 0 update
+    System::Call 'kernel32::CloseHandle(p r0)'
+    Sleep 100
+    IntOp $2 $2 - 1
+    IntCmp $2 0 update update waitForExit
+  update:
+    Abort
+  normal:
+FunctionEnd
 
 Function .onInit
   ; Use the same per-user path as Install.cmd, even with a /D override.

@@ -39,11 +39,11 @@ sudo apt install ./wattledger-linux-x64.deb
 ## 日常使用
 
 - **持续记录**　按 `Ctrl+,` 打开设置，在「通用」开启「登录时在托盘启动」。隐藏到托盘后会继续记录，退出应用后停止。Linux 没有托盘时，请最小化窗口。
-- **检查更新**　在[设置底部](docs/settings-linux.png)点击「检查更新」。发现新版后，点「查看新版」打开 GitHub 下载页。也可以直接用本页顶部的下载链接。先退出应用，再运行新安装包或重复上面的 Linux 安装命令。历史记录和偏好设置会保留。
+- **检查更新**　在[设置底部](docs/settings-linux.png)点击「检查更新」。发现新版后，选择「下载并安装」。下载时可以取消，校验通过后才会安装。Windows 安装版会退出并重新打开，Linux 系统包会请求系统授权。其他版本按提示重启应用。使用 0.5.0 的用户请先从本页顶部下载一次新版。
 - **导出与备份**　在「更多操作」导出今天的数据。要备份完整历史，先打开数据目录，退出所有记录程序，再复制整个目录。
 - **卸载**　在 Windows「设置 → 应用」卸载，或在 Linux 运行 `sudo apt remove wattledger`。卸载会保留你的账本。
 
-记录和分析可离线使用。只有手动检查更新时才会向 GitHub 请求版本信息，不会上传账本。应用用量记录默认关闭，Windows 常规采样仍可能记录前台进程名。分享导出文件前请检查内容。[数据位置与删除方法](docs/guide.zh-CN.md#数据位置与删除方法)
+记录和分析可离线使用。只有手动检查或下载更新时才会联系 GitHub，不会上传账本。应用用量记录默认关闭，Windows 常规采样仍可能记录前台进程名。分享导出文件前请检查内容。[数据位置与删除方法](docs/guide.zh-CN.md#数据位置与删除方法)
 
 [反馈问题](https://github.com/Nara-F/WattLedger/issues/new?template=bug_report_zh.md) · [图表操作](docs/guide.zh-CN.md#图表操作) · [Linux 显示兼容性](docs/guide.zh-CN.md#显示与托盘) · [支持的硬件](docs/guide.zh-CN.md#支持的硬件) · [命令行与源码](docs/guide.zh-CN.md#命令行与源码)
 

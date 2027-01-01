@@ -134,8 +134,10 @@ internal sealed partial class MainWindow : Window
         Action shutdown,
         bool monitorTrayHost = true,
         TrayHostDetector? trayHostDetector = null,
-        RecordingPreference? recordingPreference = null)
+        RecordingPreference? recordingPreference = null,
+        UpdateCheck? updates = null)
     {
+        _updates = updates ?? new UpdateCheck();
         _service = service;
         _dataLoader = new DashboardDataLoader(service);
         _startInTray = startInTray;
@@ -946,6 +948,7 @@ internal sealed partial class MainWindow : Window
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        await _updates.StopAsync();
         _updates.Dispose();
         AppText.LanguageChanged -= OnLanguageChanged;
         if (Application.Current is App app) app.ThemeChanged -= OnThemeChanged;

@@ -43,6 +43,8 @@
     <Compile Include="../WattLedger.Desktop/AppEnergyChart.cs" Link="Shared/AppEnergyChart.cs" />
     <Compile Include="../WattLedger.Desktop/ClosePreference.cs" Link="Shared/ClosePreference.cs" />
     <Compile Include="../WattLedger.Desktop/UpdateCheck.cs" Link="Shared/UpdateCheck.cs" />
+    <Compile Include="../WattLedger.Desktop/UpdatePackage.cs" Link="Shared/UpdatePackage.cs" />
+    <Compile Include="../WattLedger.Desktop/UpdateTarget.cs" Link="Shared/UpdateTarget.cs" />
     <Compile Include="../WattLedger.Desktop/RecordingPreference.cs" Link="Shared/RecordingPreference.cs" />
     <Compile Include="../WattLedger.Desktop/DesktopGlyphs.cs" Link="Shared/DesktopGlyphs.cs" />
     <Compile Include="../WattLedger.Desktop/AppText.cs" Link="Shared/AppText.cs" />

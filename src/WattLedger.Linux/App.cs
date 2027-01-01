@@ -147,6 +147,7 @@ public sealed partial class App : Application
         try { _lifetime?.Dispose(); }
         catch (Exception ex) { System.Diagnostics.Trace.TraceError("WattLedger lifetime cleanup issue: {0}", ex); }
         _shutdownPrepared = true;
+        UpdateTarget.RestartIfRequested();
         (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
     }
 

@@ -32,7 +32,9 @@ System notifications are off by default. Enabling them shares the last average w
 
 Recording and reports work offline. Choosing **Settings → Check for updates** sends an HTTPS request to `api.github.com/repos/Nara-F/WattLedger/releases/latest`. GitHub receives your IP address and the WattLedger version in the request header. The request contains no ledger entries, device identifiers or app names from your records. There are no scheduled checks.
 
-If a newer stable version is available, **View release** opens its GitHub page in your default browser. You choose whether to download and install it.
+If a newer stable version is available, **Download and install** requests the matching installer or portable archive from GitHub and its release asset servers. The file name identifies your operating system and packaging format. Downloads include the current version in the user agent and no ledger data. You can cancel during download.
+
+WattLedger verifies the file size and SHA-256 against GitHub release metadata before installation. The per-user Windows installer handles relaunch. On Debian and Ubuntu, PolicyKit handles authorization and APT may contact configured repositories to resolve dependencies. WattLedger never receives your password. Portable updates replace the executable in its existing directory. Windows keeps the previous portable executable as a backup.
 
 ## What it does not do
 

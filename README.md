@@ -39,11 +39,11 @@ In **30 days**, select a day to see its details. Orange marks incomplete totals.
 ## Everyday use
 
 - **Keep recording.** Press `Ctrl+,` and enable **General → Start in tray at login**. Hiding to the tray keeps recording. Quitting stops it. On Linux without a tray, minimize the window.
-- **Check for updates.** Choose **Check for updates** at the bottom of [Settings](docs/settings-en.png). If an update is available, select **View release** to open the GitHub download page. Quit WattLedger, then run the new installer or repeat the Linux install command above. Your history and preferences stay in place.
+- **Check for updates.** At the bottom of [Settings](docs/settings-en.png), choose **Check for updates**, then **Download and install**. You can cancel during download. WattLedger checks the file size and SHA-256 before installing. Windows Setup reopens the app. Linux packages require system authorization. Choose **Restart now** when prompted. If you’re using 0.5.0, download the newer build from this page once to enable in-app updates.
 - **Export or back up.** Export today’s data from **Actions**. For a full backup, open the data folder, quit all recorders, then copy the entire folder.
 - **Uninstall.** Use **Settings → Apps** on Windows or run `sudo apt remove wattledger` on Linux. Your history stays on the computer.
 
-Recording and reports work offline. Only manual update checks contact GitHub. Your ledger is never uploaded. App usage recording is off by default. Regular Windows samples can still include the foreground process name. Review exports before sharing. [Find or delete your data](docs/PRIVACY.md)
+Recording and reports work offline. Only manual update checks and downloads contact GitHub. Your ledger is never uploaded. App usage recording is off by default. Regular Windows samples can still include the foreground process name. Review exports before sharing. [Find or delete your data](docs/PRIVACY.md)
 
 [Report a problem](https://github.com/Nara-F/WattLedger/issues/new/choose) · [Chart controls](docs/chart-navigation.md) · [Linux display help](docs/linux-display-backends.md) · [Hardware support](docs/supported-hardware.md) · [CLI and source builds](docs/advanced.md)
 
