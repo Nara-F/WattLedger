@@ -1,288 +1,65 @@
 # WattLedger
 
-**A local-first energy journal for Windows and Linux laptops.**
+**English** · [简体中文](README.zh-CN.md) · v0.4.0 · [What's new](CHANGELOG.md)
 
-English · [简体中文](README.zh-CN.md)
+**How much battery did your laptop lose overnight? How much did that video call use?** WattLedger tracks battery use on Windows and Linux laptops from the moment you open it. Your history stays on your computer. No account required.
+
+**[Download for Windows x64](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-setup-win-x64.exe)** · **[Download for Ubuntu or Debian x64](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-linux-x64.deb)** · [All downloads and checksums](https://github.com/Nara-F/WattLedger/releases/latest)
+
+## Get started
+
+**Windows 10 or 11** — Open `wattledger-setup-win-x64.exe` and select **Install**. WattLedger opens automatically. Next time, search for it in the Start menu. The installer works for your account without administrator rights and includes the .NET runtime. It is unsigned, so Windows may show an unknown publisher warning.
+
+**Ubuntu 24.04 or Debian 12/13** — Open a terminal in your download folder, run the command below, then launch WattLedger from the applications menu.
+
+```sh
+sudo apt install ./wattledger-linux-x64.deb
+```
+
+Prefer to try it first? Extract the entire [Windows portable ZIP](https://github.com/Nara-F/WattLedger/releases/download/v0.4.0/wattledger-desktop-win-x64.zip) and run `WattLedger.exe`. The portable app also saves your history locally.
+
+### Your first few minutes
+
+1. Open **Overview**. To switch languages, press `Ctrl+,` and choose **Appearance → Language**.
+2. Unplug your laptop and use it for a few minutes. The green line shows power in **watts (W)**. The dashed blue line shows battery percentage. **Watt-hours (Wh)** tell you how much energy you used. Drawing 10 W for half an hour uses 5 Wh.
+3. To check a meeting, expand **Selection analysis** below the chart. Enter today's start and end times and press Enter. Choose **Follow live** to return to the latest readings.
+
+![Overview on Windows showing 73% remaining, 8.45 W of live power and 16.80 Wh used today](docs/overview-windows.png)
+
+*Sample data shown in Simplified Chinese. The app also supports English.* [Applications](docs/applications.png) · [Sessions](docs/history.png) · [Quick preview](docs/quick-preview.png)
+
+## Did my laptop lose more power than usual overnight?
+
+Unplug it and keep WattLedger running through sleep. You can minimize it or leave it in the tray. After waking, open **Sessions** to see the duration, energy used and average power. Expand **30-day history** to compare days.
+
+If you don't see a comparison yet, check the latest interval. Each sleep needs to last at least one hour, with battery power and reliable readings at both ends. WattLedger must observe the sleep and wake events. It needs at least three earlier qualifying sleeps within 30 days to establish what's typical. Inferred gaps don't count.
+
+For optional notifications, turn on **Settings → Notifications → Standby drain alerts**. A wake hint may explain why the laptop woke up. It cannot identify what consumed the energy. [How the comparison works](docs/standby-analysis.md)
+
+## Which apps used the most CPU time?
+
+Enable **Settings → Privacy → Record app usage**. Wait a full minute, then open **Applications**. Compare individual apps or select **Group by category**.
+
+Bars show each app's share of recorded CPU time. Energy estimates depend on hardware counters. A dash means the estimate is unavailable. You can still compare CPU time. Screen and GPU energy are difficult to assign to specific apps.
+
+## Common questions
+
+| What happened? | What to do |
+| --- | --- |
+| I forget to open WattLedger. | Enable **Settings → Startup → Start at login**. The app can't recover readings from before it started. |
+| The graph stopped moving. | Choose **Follow live**. If you see **NOT RECORDING**, quit any other recorder using the same database and reopen WattLedger. |
+| Power is negative. | Your battery is charging. Positive readings mean it's discharging. |
+| I can't find the Linux tray icon. | Leave the window open or minimized. If the window won't open, try `wattledger-desktop --backend=x11`. [Linux display help](docs/linux-display-backends.md) |
+| I only need a small battery display. | Choose **Quick preview** in the sidebar. Press Esc to dismiss it. |
+
+## Export, update or uninstall
+
+- **Export today's readings** from **Actions** as CSV, JSON or a report. For a full backup, choose **Open data folder**, quit the app and any command-line recorder, then copy the entire folder.
+- **Update on Windows** by choosing **Quit** in the tray and running the new installer. It uses the same `%LocalAppData%\Programs\WattLedger` folder as the earlier `Install.cmd`. If you switched from a portable copy, check **Settings → Startup** for a login shortcut that needs repair.
+- **Uninstall** after quitting the app. Find WattLedger under **Settings → Apps** on Windows, or run `sudo apt remove wattledger` on Linux. Your history and preferences stay on the computer.
+
+WattLedger doesn't upload your records. App usage recording is off by default. On Windows, regular battery samples can still include the foreground process name. Review app names, device serial numbers and local paths before sharing exports or diagnostics. [Find or delete your data](docs/PRIVACY.md)
+
+[Report a problem](https://github.com/Nara-F/WattLedger/issues/new/choose) · [Chart controls](docs/chart-navigation.md) · [CLI and source builds](docs/advanced.md) · [Calculations](docs/METHODOLOGY.md) · [Supported hardware](docs/supported-hardware.md)
 
 Nara-F maintains this independent edition of [dazi9/WattLedger](https://github.com/dazi9/WattLedger) under the original [MIT license](LICENSE).
-
-WattLedger records how much energy your battery actually delivers, separates active use from sleep, breaks system power down into package / CPU / GPU / DRAM where the hardware exposes it, and keeps a long-term battery-health history. No kernel driver, no administrator rights for basic battery readings, no network, no telemetry.
-
-Current source: **0.4.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/Nara-F/WattLedger/releases)
-
-## Install and review history
-
-Choose the [latest stable download](https://github.com/Nara-F/WattLedger/releases/latest) for your system. The downloads include the runtime.
-
-- **Windows x64** — Extract `wattledger-desktop-win-x64.zip` and run `WattLedger.exe`. Optionally close the app and run `Install.cmd` to install or update it under `%LocalAppData%\Programs\WattLedger` and create a Start menu shortcut. Removing that folder and shortcut preserves your ledger.
-- **Ubuntu / Debian x64** — Run `sudo apt install ./wattledger-linux-x64.deb` in the download directory and launch from the applications menu.
-
-Open **Sessions** for the latest complete sleep or gap. Expand **30-day history** to compare recorded days. Daily totals prorate cross-midnight intervals by elapsed time. Whole intervals appear separately and never count twice. Run `wattledger history --days 7` for 1–366 days and add `--json` for structured output.
-
-## Was last night's drain unusual?
-
-Keep WattLedger running while the laptop sleeps. Version 0.4 compares the latest confirmed, unplugged sleep with up to seven earlier ones in the past 30 days. After three eligible earlier sleeps, the Overview page flags unusually high drain. Open **Sessions** for the comparison and any available wake hint, or run `wattledger standby --json`.
-
-Enable **Settings → Notifications → Standby drain alerts** for system notifications. They are off by default. A wake hint may explain what woke the machine. It cannot identify what consumed the energy. See [how the comparison works](docs/standby-analysis.md).
-
-![Standby comparison and history in the Linux desktop, using synthetic data](docs/standby.png)
-
-[Overview](docs/desktop-overview.png) · [Windows sessions](docs/history.png) · Synthetic data
-
-Time fields accept HH:mm and HH:mm:ss. Press Enter to calculate the range. The desktop apps include their [fonts](src/WattLedger.Desktop/Fonts/README.md) for offline use. Windows observes the system animation setting. On Linux, GNOME's setting is checked at startup and `WATTLEDGER_REDUCE_MOTION=1` disables the added transitions on any desktop.
-
-## Why another battery tool?
-
-Windows shows a percentage. `powercfg /batteryreport` gives a static snapshot. HWiNFO and MSI Afterburner are excellent sensor dashboards, but they are not battery journals: they do not answer "where did today's watt-hours go?" or "how much did standby drain overnight?"
-
-WattLedger is deliberately narrow:
-
-- **Live power:** battery discharge/charge watts, voltage, remaining energy, time left.
-- **Energy accounting:** trapezoidal integration of battery power, calibrated against the battery's remaining-capacity counter.
-- **Session ledger** with AC, charging, battery, confirmed sleep and inferred gaps, including percentages, duration, Wh and average watts.
-- **Hardware breakdown:** Windows Energy Meter (RAPL) counters for package, CPU, GPU and DRAM power on supported Intel/AMD machines.
-- **Battery health:** design capacity, full-charge capacity, cycle count and stored health history.
-- **Long-term history:** SQLite, local-only, exportable to CSV, JSON or Markdown.
-- **Desktop app + CLI:** a WPF dashboard on Windows, an Avalonia desktop app on Linux, and a scriptable command-line interface.
-- **English and Simplified Chinese UI:** choose System, English or 简体中文 under **Settings → Appearance**. The choice persists across restarts.
-
-### How it compares
-
-| Tool | Live watts | Long-term journal | Standby accounting | Per-app energy | No driver/admin |
-|---|---|---|---|---|---|
-| Windows Settings / battery report | partial | no | partial | newer builds | yes |
-| HWiNFO64 | yes | CSV only | manual | no | partial |
-| MSI Afterburner | GPU-centric | no | no | no | yes |
-| Powir | no | battery report | no | no | yes |
-| Watt's Left | yes | 30 min | no | no | yes |
-| **WattLedger** | **yes** | **yes** | **yes** | CPU-share estimate | **yes** |
-
-Third-party rows summarize public documentation; check current versions before relying on them.
-
-## Requirements
-
-- Windows 10 or 11, x64.
-- Ubuntu 24.04 or Debian 12/13, x64. GNOME is the tested desktop; other desktops need the native libraries listed in [Linux display backends](docs/linux-display-backends.md).
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) to build from source.
-- A laptop battery with a supported Windows battery interface or Linux sysfs battery entries.
-
-The Linux desktop supports native Wayland (experimental) and X11. Automatic selection prefers Wayland in a Wayland session; use `--backend=x11` for X11/XWayland compatibility. The tray icon is optional and needs a StatusNotifier/AppIndicator host; without one, keep the app window open.
-
-Basic battery readings do not require administrator rights or a kernel driver. Linux sensor availability depends on readable kernel sysfs interfaces.
-
-## Run from source
-
-On Windows, in PowerShell or a terminal:
-
-```sh
-git clone https://github.com/Nara-F/WattLedger.git
-cd WattLedger
-
-dotnet build WattLedger.slnx -c Release
-
-# One-shot status
-dotnet run --project src/WattLedger.Cli -- status
-
-# Record continuously (Ctrl+C to stop)
-dotnet run --project src/WattLedger.Cli -- watch
-
-# Today's ledger
-dotnet run --project src/WattLedger.Cli -- today
-
-# JSON / Markdown / CSV export
-dotnet run --project src/WattLedger.Cli -- export --format md --output report.md
-dotnet run --project src/WattLedger.Cli -- export --format csv --output samples.csv
-
-# Hardware / database diagnostics
-dotnet run --project src/WattLedger.Cli -- diag
-
-# Desktop app (tray + dashboard)
-dotnet run --project src/WattLedger.App
-```
-
-On Linux, use the platform solution and desktop project:
-
-```sh
-dotnet build WattLedger.Linux.slnx -c Release
-dotnet run --project src/WattLedger.Cli -- status
-dotnet run --project src/WattLedger.Linux
-```
-
-The Linux desktop accepts `--db <path>`, `--tray` and `--backend auto|wayland|x11`. `WATTLEDGER_BACKEND` supplies a default when the command-line option is omitted. See [Linux display backends](docs/linux-display-backends.md) for native-library requirements, fallback behavior and current limitations. Data defaults to `$XDG_DATA_HOME/wattledger` (or `~/.local/share/wattledger`).
-
-`wattledger status` is a sensor-only read: it does not create the database, record a sample, or take the sampler's writer lease, and remains usable while the desktop or `watch` records. Desktop `--db` paths are made absolute at launch so enabling start-at-login keeps the same database. If another sampler owns the database, the Windows app reports the startup failure even in `--tray` mode and displays `NOT RECORDING`.
-
-## Using the chart
-
-The chart spans actual recorded timestamps, with green signed power and a blue dashed battery-percentage curve. Positive power means discharge; negative power means charging, including in the live card and tray tooltip.
-
-- **Zoom:** scroll over the plot, pinch on a precision touchpad, use Ctrl+scroll, the **+/−** buttons or keys, and use **Fit today**, double-click or Home to fit today's loaded range.
-- **Pan:** in **Pan** mode, left-drag the plot. Shift-drag or middle-drag pans temporarily; arrow keys and horizontal scroll also pan.
-- **Select:** switch to **Select** and drag between recorded points, or enter local From / To times (`HH:mm:ss`) and click **Calculate**. **Fit selection** zooms to the range; Escape clears it.
-- **Follow live:** press End or **Follow live**. Dragging or navigating pauses following.
-- **Inspect:** hover for the original sample's timestamp, watts and battery percentage.
-
-Native Wayland pinch uses the bundled patched Avalonia backend and needs a compositor that exposes pointer gestures. X11/XWayland keeps wheel, Ctrl+scroll, button and keyboard zoom.
-
-Chart drawing reduces points to the available pixels but keeps each column's extrema; range calculations always use the original samples, not the reduced curve.
-
-Range statistics are power-rate estimates, separate from the capacity-calibrated ledger totals. Missing rates, intervals longer than 60 seconds, and recorded sleep gaps (including confirmed short suspends) are excluded from integration; average power uses only covered seconds. An interval with no usable power is shown as unavailable.
-
-Reports and exports run in the background. Chart history loads incrementally, and report/chart refresh is deferred while hidden or minimized and catches up when restored.
-
-## Linux battery values
-
-Linux battery values are read from kernel sysfs and converted from its micro-units to WattLedger's internal mWh, mW and mV units. Missing sysfs values remain unavailable. A missing or zero `power_now` falls back to usable `current_now` and voltage. When a battery reports no usable rate, WattLedger estimates energy from capacity changes; quantization and firmware update cadence can make short intervals appear as zero.
-
-Linux reads accessible powercap counters and logind sleep events. Brightness and foreground-process readings are unavailable.
-
-Basic live readings and UI startup have been checked on Ubuntu 24.04.5 GNOME. Per-model sensor coverage and suspend behavior are tracked in [supported hardware](docs/supported-hardware.md), and the backend design is documented in [Linux display backends](docs/linux-display-backends.md).
-
-## Where your data lives
-
-The Windows app and CLI share the same database:
-
-```text
-%LocalAppData%\WattLedger\wattledger.db
-```
-
-On Linux, the default database is `$XDG_DATA_HOME/wattledger/wattledger.db`, falling back to `~/.local/share/wattledger/wattledger.db`. Both platforms accept `--db` for an explicit location.
-
-Quit the desktop and `watch` before copying or removing the database. Back up the data directory, including any `-wal` and `-shm` files, or use SQLite's backup API for a live backup. Delete the file to reset history; export first if you want to keep it.
-
-## Demo data
-
-The screenshot in this README is generated from synthetic data, not from a real user's history:
-
-```sh
-python tools/seed-demo.py --db demo.db
-dotnet run --project src/WattLedger.App -- --db demo.db
-```
-
-The script refuses to touch a database named `wattledger.db` unless you pass `--force`.
-
-## Self-contained builds
-
-Linux x64:
-
-```sh
-dotnet publish src/WattLedger.Cli -c Release -r linux-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/cli-linux-x64
-dotnet publish src/WattLedger.Linux -c Release -r linux-x64 --self-contained true \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/desktop-linux-x64
-bash tools/package-linux.sh artifacts/cli-linux-x64 artifacts/desktop-linux-x64 artifacts/wattledger-linux-x64.deb
-```
-
-Windows x64, in PowerShell:
-
-```powershell
-dotnet publish src/WattLedger.Cli -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/cli-win-x64
-dotnet publish src/WattLedger.App -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts/desktop-win-x64
-```
-
-The Debian script needs `dpkg-deb` and Python 3 and produces an `amd64` package. Linux builds still need the native graphics, font and display libraries described in [Linux display backends](docs/linux-display-backends.md).
-
-## How it works
-
-```text
-Windows battery IOCTL + Energy Meter/RAPL ─┐
-Linux sysfs battery + logind events ───────┼─> sampler / session tracker
-Windows power events ──────────────────────┘            │
-                                                       ▼
-                                            SQLite (local WAL database)
-                                                       │
-                                  ┌────────────────────┴───────────────────┐
-                                  ▼                                        ▼
-                          CLI reports/exports                    WPF / Avalonia desktops
-```
-
-- **Battery:** SetupAPI enumeration plus `IOCTL_BATTERY_QUERY_STATUS` / `IOCTL_BATTERY_QUERY_INFORMATION` for mWh, mW, mV, design capacity, full-charge capacity and cycle count on Windows; sysfs on Linux.
-- **System power:** the battery's discharge rate is the ground truth. On Intel/AMD machines, the Windows Energy Meter performance counter set exposes package, CPU, GPU and DRAM power without a driver.
-- **Energy:** trapezoidal integration of net battery power over each sample interval, with a remaining-capacity fallback when firmware reports no rate.
-- **Sleep and gaps** use paired suspend and resume events on both desktops. Intervals longer than 60 seconds without a pair and legacy `ModernStandby` rows are inferred. Missing capacity is unavailable. Check `HasEnergy` in JSON before using numeric fields.
-- **Storage:** SQLite in WAL mode, one row per sample, one row per session, one health snapshot per day.
-
-See [docs/METHODOLOGY.md](docs/METHODOLOGY.md) for the formulas and edge cases.
-
-## Project layout
-
-```text
-src/WattLedger.Core/      Native readers, energy engine, SQLite, reports
-src/WattLedger.Desktop/   Shared UI-free chart math/state, dashboard loading, theme preferences
-src/WattLedger.Cli/       Scriptable CLI (status / watch / today / history / apps / export / diag)
-src/WattLedger.App/       WPF tray app and dashboard
-src/WattLedger.Linux/     Avalonia desktop app for Linux
-tests/                    Unit tests for integration and session state
-docs/                     Methodology, privacy, hardware and platform notes
-```
-
-The core library has no UI dependency; the CLI and both desktop apps are thin clients over the same engine. Shared chart math and interaction state live in `WattLedger.Desktop`.
-
-## Privacy
-
-WattLedger is local-first by design:
-
-- no network connections;
-- no accounts or telemetry;
-- no background cloud sync.
-
-Local data includes the SQLite database, preferences, SQLite WAL/SHM files, logs, the start-at-login entry and the .NET extraction cache. Document contents, window titles and URLs are not collected. Windows records the foreground process name with samples; Linux does not. `wattledger diag` can include device names, paths, row counts and firmware serial numbers; review it before sharing.
-
-See [docs/PRIVACY.md](docs/PRIVACY.md).
-
-## Roadmap
-
-- **0.1:** Windows energy journal, tray app, CLI, CSV/JSON/Markdown export, battery health.
-- **0.2.x:** shared chart navigation and statistics, themes, day-boundary-safe reports, native Wayland backend, precision-touchpad pinch, English/Simplified Chinese UI.
-- **0.3** adds whole overnight intervals and 30-day summaries on the Sessions page.
-- **0.4** adds a personal standby baseline, wake hints and optional alerts.
-- **Later** plans include multi-day chart navigation, additional packaging and architectures, standardized battery-rundown validation.
-
-## Limitations
-
-- Battery firmware sampling is coarse: some machines update capacity in 1% steps and report rate noisily. WattLedger shows what the hardware exposes and labels measured versus estimated values.
-- Some laptops expose no discharge rate; the remaining-capacity fallback is used.
-- RAPL / Energy Meter availability varies by CPU and firmware. `wattledger diag` shows what your machine exposes.
-- Native Wayland pinch depends on the compositor exposing pointer gestures; X11/XWayland keeps wheel, Ctrl+scroll, button and keyboard zoom.
-- Windows precision-touchpad gestures depend on what the device and Windows deliver; wheel, Ctrl+scroll, buttons and keyboard zoom remain available.
-- Per-app estimates reflect observed CPU time. Display, storage, GPU and other system activity cannot be reliably assigned to individual applications.
-- Leave the desktop open or in the tray to capture sleep events. The standalone CLI sampler can only infer gaps. Intervals when the sampler was closed cannot be reconstructed.
-- Windows testing is primarily on a MECHREVO WUJIE (Intel Core Ultra 5 226V, Windows 11 build 26200). Linux startup has been checked on Ubuntu 24.04.5 GNOME. See [supported hardware](docs/supported-hardware.md); community reports for other laptops are welcome.
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md). For bug reports, include the output of:
-
-```sh
-dotnet run --project src/WattLedger.Cli -- diag
-```
-
-Also include your laptop model and Windows build. Do not attach personal files from the database unless you have reviewed them.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
-
-## Usage by category
-
-Go to **Settings → Privacy → Record app usage** (off by default). After the next minute, use `wattledger apps-report --categories` or **Applications → Group by category** on either desktop. Hover a group to inspect its members. Both views cover every recorded app. Bars show the fraction of today's recorded CPU time, including apps with no energy counters. Classification uses executable names only. Unrecognized names stay in Other.
-
-The desktop estimates Wh from the CPU domain of Windows Energy Meter or readable Linux powercap counters. When no supported counter is available, you can still compare CPU time. The separate CLI recorder `wattledger watch --apps` reads CPU time on both platforms and energy counters on Linux only. Do not run a second recorder against the same database. A dash means unavailable, and partial means some CPU windows lacked attribution. These estimates never add to measured battery totals.
-
-## Tray behavior
-
-Launch WattLedger again to bring an existing window forward. Both desktop menus show the latest battery reading and sampling failures. A primary click opens the live preview where the shell supports it. Double-click in Windows to open the main window. Repeating a background launch with --tray leaves the existing window alone. On Linux a StatusNotifier watcher must confirm a host before WattLedger hides. Losing the panel or bus brings a hidden window back.
-
-Choose **Quick preview** from the sidebar for a persistent panel. A preview opened from the tray dismisses on focus loss. The compact window follows live samples without loading reports or starting a second sampler. Escape dismisses it and **Open WattLedger** returns to the dashboard.
-
-## Settings
-
-Open **Settings** in the sidebar or tray menu, or press **Ctrl+,**. Appearance, startup and privacy changes take effect immediately. Press Escape or choose **Done** to return to your previous page. Choose **Actions** to export or open the data folder. The sidebar collapses to icons on narrow windows.
-
-[Windows overview](docs/overview-windows.png) · [Applications](docs/applications.png) · [Design checks](docs/desktop-design.md) · [Windows settings](docs/settings-windows.png) · [Linux settings](docs/settings-linux.png) · [Quick preview](docs/quick-preview.png) · [Attribution method](docs/METHODOLOGY.md#8-application-usage-estimates)
-
-### Start at login
-
-Registration is per user, opt-in and starts with the tray flag after sign-in. A moved executable, changed database or different Linux backend offers repair or removal. Windows uses the current user's Run key. Startup Apps can independently suppress it. Linux uses an XDG autostart file and respects Hidden and GNOME's disabled flag. If the desktop lacks a tray host the window remains visible.
