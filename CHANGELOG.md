@@ -4,7 +4,11 @@ All notable changes to WattLedger are documented here. The format is based on [K
 
 ## [Unreleased]
 
-## [0.4.0]
+## [0.4.0] - 2027-01-01
+
+This is the first independent release from [Nara-F/WattLedger](https://github.com/Nara-F/WattLedger), based on [dazi9/WattLedger](https://github.com/dazi9/WattLedger) under the MIT license. It includes the 0.3 history view, application categories, tray preview and packaging fixes.
+
+For Windows x64, extract `wattledger-desktop-win-x64.zip` and run `WattLedger.exe`. For Ubuntu or Debian x64, download `wattledger-linux-x64.deb` and run `sudo apt install ./wattledger-linux-x64.deb`. [中文安装说明](https://github.com/Nara-F/WattLedger/blob/v0.4.0/README.zh-CN.md)
 
 ### Changed
 

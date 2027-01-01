@@ -65,6 +65,11 @@ jobs:
           -p:IncludeNativeLibrariesForSelfExtract=true
           -o artifacts/desktop-win-x64 $env:EXTRA_VERSION_ARGS
 
+      - name: Include license and third-party notices
+        run: |
+          Copy-Item -Path LICENSE, THIRD_PARTY_NOTICES.md -Destination artifacts/cli-win-x64
+          Copy-Item -Path LICENSE, THIRD_PARTY_NOTICES.md -Destination artifacts/desktop-win-x64
+
       - name: Upload Windows CLI artifact
         uses: actions/upload-artifact@v4
         with:
@@ -153,6 +158,11 @@ jobs:
 
       - name: Build Debian package
         run: tools/package-linux.sh artifacts/cli-linux-x64 artifacts/desktop-linux-x64 artifacts/wattledger-linux-x64.deb
+
+      - name: Include license and third-party notices
+        run: |
+          cp LICENSE THIRD_PARTY_NOTICES.md artifacts/cli-linux-x64/
+          cp LICENSE THIRD_PARTY_NOTICES.md artifacts/desktop-linux-x64/
 
       - name: Upload Linux CLI and desktop artifacts
         uses: actions/upload-artifact@v4

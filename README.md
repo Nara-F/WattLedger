@@ -4,13 +4,15 @@
 
 English · [简体中文](README.zh-CN.md)
 
+Nara-F maintains this independent edition of [dazi9/WattLedger](https://github.com/dazi9/WattLedger) under the original [MIT license](LICENSE).
+
 WattLedger records how much energy your battery actually delivers, separates active use from sleep, breaks system power down into package / CPU / GPU / DRAM where the hardware exposes it, and keeps a long-term battery-health history. No kernel driver, no administrator rights for basic battery readings, no network, no telemetry.
 
-Current source: **0.4.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+Current source: **0.4.0** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/Nara-F/WattLedger/releases)
 
 ## Install and review history
 
-Choose a matching [release](https://github.com/dazi9/WattLedger/releases) from 0.3.0 onward. The downloads include the runtime.
+Choose the [latest stable download](https://github.com/Nara-F/WattLedger/releases/latest) for your system. The downloads include the runtime.
 
 - **Windows x64** — Extract `wattledger-desktop-win-x64.zip` and run `WattLedger.exe`. Optionally close the app and run `Install.cmd` to install or update it under `%LocalAppData%\Programs\WattLedger` and create a Start menu shortcut. Removing that folder and shortcut preserves your ledger.
 - **Ubuntu / Debian x64** — Run `sudo apt install ./wattledger-linux-x64.deb` in the download directory and launch from the applications menu.
@@ -73,7 +75,7 @@ Basic battery readings do not require administrator rights or a kernel driver. L
 On Windows, in PowerShell or a terminal:
 
 ```sh
-git clone https://github.com/dazi9/WattLedger.git
+git clone https://github.com/Nara-F/WattLedger.git
 cd WattLedger
 
 dotnet build WattLedger.slnx -c Release

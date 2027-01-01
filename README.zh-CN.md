@@ -4,13 +4,15 @@
 
 **面向 Windows 和 Linux 笔记本的本地能量账本。**
 
+本项目由 Nara-F 独立维护，基于 [dazi9/WattLedger](https://github.com/dazi9/WattLedger)，沿用原项目的 [MIT 许可证](LICENSE)。
+
 WattLedger 记录电池实际输出了多少能量，将活跃使用与睡眠分开，在硬件支持时把系统功率拆成 package / CPU / GPU / DRAM，并保存长期的电池健康历史。基础电池读数不需要内核驱动或管理员权限，不联网，也不含遥测。
 
-当前源码：**0.4.0** · [更新日志](CHANGELOG.md) · [Releases](https://github.com/dazi9/WattLedger/releases)
+当前源码：**0.4.0** · [更新日志](CHANGELOG.md) · [Releases](https://github.com/Nara-F/WattLedger/releases)
 
 ## 安装与查看历史
 
-从 [Releases](https://github.com/dazi9/WattLedger/releases) 选择对应版本。以下功能从 0.3.0 开始提供，预编译包无需安装 SDK。
+从[最新稳定版](https://github.com/Nara-F/WattLedger/releases/latest)下载适合你系统的安装包，无需安装 SDK。
 
 - **Windows x64**　解压 `wattledger-desktop-win-x64.zip` 后打开 `WattLedger.exe`。也可退出程序后运行 `Install.cmd`，安装到当前用户的 `%LocalAppData%\Programs\WattLedger` 并创建开始菜单快捷方式。更新时同样操作。删除程序和快捷方式会保留账本。
 - **Ubuntu / Debian x64**　下载 `wattledger-linux-x64.deb`，在下载目录运行 `sudo apt install ./wattledger-linux-x64.deb`，然后从应用菜单启动。
@@ -73,7 +75,7 @@ Linux 桌面支持原生 Wayland（实验性）和 X11。自动选择会在 Wayl
 Windows 上，在 PowerShell 或终端中：
 
 ```sh
-git clone https://github.com/dazi9/WattLedger.git
+git clone https://github.com/Nara-F/WattLedger.git
 cd WattLedger
 
 dotnet build WattLedger.slnx -c Release
