@@ -1,10 +1,10 @@
 # WattLedger
 
-[English](README.md) · **简体中文** · [0.5.0 更新内容](CHANGELOG.md)
+[English](README.md) · **简体中文** · [0.5.0 更新内容](docs/guide.zh-CN.md#新版变化)
 
 **看看笔记本的电都用在了哪里。** 一场会议用了多少电，昨晚合盖后掉了多少，打开 WattLedger 就能开始记录。支持 Windows 和 Linux，无需注册，账本留在本机。
 
-**[下载 Windows 版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-setup-win-x64.exe)**　·　**[下载 Ubuntu / Debian 版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-linux-x64.deb)**　·　[免安装版与校验值](https://github.com/Nara-F/WattLedger/releases/latest)
+**[下载 Windows 版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-setup-win-x64.exe)**　·　**[下载 Ubuntu / Debian 版](https://github.com/Nara-F/WattLedger/releases/latest/download/wattledger-linux-x64.deb)**　·　[免安装版与校验值](docs/guide.zh-CN.md#免安装版与校验值)
 
 ![概览中的实时功率、电池电量和今日用电，使用示例数据](docs/desktop-overview.png)
 
@@ -28,23 +28,23 @@ sudo apt install ./wattledger-linux-x64.deb
 
 在**设置 → 记录与提醒**开启「记录应用用量」。约一分钟后打开**应用用量**，将鼠标移到圆环上查看各应用的耗电和占比。勾选「按类别汇总」可一起看所有浏览器或开发工具。
 
-应用耗电是估算值，可能包含接电期间的用量。「折合电量」表示这部分能量占满充容量的比例。估算值不会重复计入账本。[查看应用用量](docs/app-usage.png) · [了解估算方法](docs/METHODOLOGY.md#8-application-usage-estimates)
+应用耗电是估算值，可能包含接电期间的用量。「折合电量」表示这部分能量占满充容量的比例。估算值不会重复计入账本。[查看应用用量](docs/app-usage.png) · [了解估算方法](docs/guide.zh-CN.md#应用耗电怎么算)
 
 ## 昨晚待机掉电正常吗？
 
-睡前拔掉电源，保持 WattLedger 运行。唤醒后打开**用电记录**，查看最近一次睡眠。近 30 天内有至少 3 次符合条件的历史睡眠后，就能对比这次耗电是否偏高。[了解待机比较](docs/standby-analysis.md)
+睡前拔掉电源，保持 WattLedger 运行。唤醒后打开**用电记录**，查看最近一次睡眠。近 30 天内有至少 3 次符合条件的历史睡眠后，就能对比这次耗电是否偏高。[了解待机比较](docs/guide.zh-CN.md#待机耗电怎么比较)
 
 在「近 30 天」点选一天查看详情。橙色表示记录不完整，空白表示没有记录。每段记录的电量条显示结束时的剩余电量。[今日账本](docs/ledger-today.png) · [近 30 天](docs/records-month.png)
 
 ## 日常使用
 
 - **持续记录**　按 `Ctrl+,` 打开设置，在「通用」开启「登录时在托盘启动」。隐藏到托盘后会继续记录，退出应用后停止。Linux 没有托盘时，请最小化窗口。
-- **检查更新**　在[设置底部](docs/settings-linux.png)点击「检查更新」。发现新版后，点「查看新版」打开 GitHub 下载页。先退出应用，再运行新安装包或重复上面的 Linux 安装命令。历史记录和偏好设置会保留。
+- **检查更新**　在[设置底部](docs/settings-linux.png)点击「检查更新」。发现新版后，点「查看新版」打开 GitHub 下载页。也可以直接用本页顶部的下载链接。先退出应用，再运行新安装包或重复上面的 Linux 安装命令。历史记录和偏好设置会保留。
 - **导出与备份**　在「更多操作」导出今天的数据。要备份完整历史，先打开数据目录，退出所有记录程序，再复制整个目录。
 - **卸载**　在 Windows「设置 → 应用」卸载，或在 Linux 运行 `sudo apt remove wattledger`。卸载会保留你的账本。
 
-记录和分析可离线使用。只有手动检查更新时才会向 GitHub 请求版本信息，不会上传账本。应用用量记录默认关闭，Windows 常规采样仍可能记录前台进程名。分享导出文件前请检查内容。[数据位置与删除方法](docs/PRIVACY.md)
+记录和分析可离线使用。只有手动检查更新时才会向 GitHub 请求版本信息，不会上传账本。应用用量记录默认关闭，Windows 常规采样仍可能记录前台进程名。分享导出文件前请检查内容。[数据位置与删除方法](docs/guide.zh-CN.md#数据位置与删除方法)
 
-[反馈问题](https://github.com/Nara-F/WattLedger/issues/new/choose) · [图表操作](docs/chart-navigation.md) · [Linux 显示兼容性](docs/linux-display-backends.md) · [支持的硬件](docs/supported-hardware.md) · [命令行与源码](docs/advanced.md)
+[反馈问题](https://github.com/Nara-F/WattLedger/issues/new?template=bug_report_zh.md) · [图表操作](docs/guide.zh-CN.md#图表操作) · [Linux 显示兼容性](docs/guide.zh-CN.md#显示与托盘) · [支持的硬件](docs/guide.zh-CN.md#支持的硬件) · [命令行与源码](docs/guide.zh-CN.md#命令行与源码)
 
-由 Nara-F 独立维护，基于 [dazi9/WattLedger](https://github.com/dazi9/WattLedger)，沿用 [MIT 许可证](LICENSE)。
+由 Nara-F 独立维护，基于 [dazi9/WattLedger](https://github.com/dazi9/WattLedger)，沿用 [MIT 许可证](docs/guide.zh-CN.md#项目许可)。
